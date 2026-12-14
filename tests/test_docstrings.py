@@ -32,6 +32,7 @@ MODULES = [
     "ml577.clustering",
     "ml577.preprocessing",
     "ml577.model_selection",
+    "ml577.pipeline",
     "ml577.datasets",
 ]
 
