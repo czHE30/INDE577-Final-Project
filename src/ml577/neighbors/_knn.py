@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from .._validation import (
+    ArrayLike,
     check_array,
     check_is_fitted,
     check_n_features,
@@ -65,7 +66,7 @@ class _KNeighborsBase(BaseEstimator):
             raise ValueError(f"p must be a number >= 1; got {self.p!r}.")
         return k
 
-    def kneighbors(self, X) -> tuple[np.ndarray, np.ndarray]:
+    def kneighbors(self, X: ArrayLike) -> tuple[np.ndarray, np.ndarray]:
         """Find the ``n_neighbors`` closest training points to each row of ``X``.
 
         Parameters
@@ -135,7 +136,7 @@ class KNeighborsClassifier(ClassifierMixin, _KNeighborsBase):
     are broken in favour of the class that comes first in ``classes_``.
     """
 
-    def fit(self, X, y) -> KNeighborsClassifier:
+    def fit(self, X: ArrayLike, y: ArrayLike) -> KNeighborsClassifier:
         """Memorize the training data.
 
         Parameters
@@ -154,7 +155,7 @@ class KNeighborsClassifier(ClassifierMixin, _KNeighborsBase):
         self.n_features_in_ = X.shape[1]
         return self
 
-    def predict_proba(self, X) -> np.ndarray:
+    def predict_proba(self, X: ArrayLike) -> np.ndarray:
         """Return the weighted vote share of each class, shape (n, n_classes)."""
         dist, idx = self.kneighbors(X)
         w = self._neighbor_weights(dist)
@@ -164,7 +165,7 @@ class KNeighborsClassifier(ClassifierMixin, _KNeighborsBase):
             votes[:, c] = np.sum(w * (labels == c), axis=1)
         return votes / votes.sum(axis=1, keepdims=True)
 
-    def predict(self, X) -> np.ndarray:
+    def predict(self, X: ArrayLike) -> np.ndarray:
         """Return the majority-vote class of each row of ``X``."""
         scores = self.predict_proba(X)  # checks the fitted state first
         return self.classes_[np.argmax(scores, axis=1)]
@@ -191,7 +192,7 @@ class KNeighborsRegressor(RegressorMixin, _KNeighborsBase):
     n_features_in_ : int
     """
 
-    def fit(self, X, y) -> KNeighborsRegressor:
+    def fit(self, X: ArrayLike, y: ArrayLike) -> KNeighborsRegressor:
         """Memorize the training data."""
         X, y = check_X_y(X, y)
         self._validate_params(X.shape[0])
@@ -199,7 +200,7 @@ class KNeighborsRegressor(RegressorMixin, _KNeighborsBase):
         self.n_features_in_ = X.shape[1]
         return self
 
-    def predict(self, X) -> np.ndarray:
+    def predict(self, X: ArrayLike) -> np.ndarray:
         """Return the neighbor-average prediction for each row of ``X``."""
         dist, idx = self.kneighbors(X)
         w = self._neighbor_weights(dist)

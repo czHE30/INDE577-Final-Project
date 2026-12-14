@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 import numpy as np
 
 from ._validation import (
+    ArrayLike,
+    SeedLike,
     check_array,
     check_is_fitted,
     check_n_features,
@@ -15,7 +19,9 @@ from .base import BaseEstimator
 __all__ = ["StandardScaler", "train_test_split", "kfold_indices"]
 
 
-def kfold_indices(n_samples: int, n_splits: int = 5, random_state=None):
+def kfold_indices(
+    n_samples: int, n_splits: int = 5, random_state: SeedLike = None
+) -> Iterator[tuple[np.ndarray, np.ndarray]]:
     """Yield ``(train_idx, val_idx)`` pairs for shuffled K-fold cross-validation.
 
     Every sample appears in exactly one validation fold. Use this on the
@@ -63,7 +69,7 @@ class StandardScaler(BaseEstimator):
         Number of features seen during ``fit``.
     """
 
-    def fit(self, X, y=None) -> StandardScaler:
+    def fit(self, X: ArrayLike, y: ArrayLike | None = None) -> StandardScaler:
         """Learn the per-feature mean and standard deviation of ``X``."""
         X = check_array(X)
         self.mean_ = X.mean(axis=0)
@@ -73,18 +79,18 @@ class StandardScaler(BaseEstimator):
         self.n_features_in_ = X.shape[1]
         return self
 
-    def transform(self, X) -> np.ndarray:
+    def transform(self, X: ArrayLike) -> np.ndarray:
         """Standardize ``X`` with the statistics learned in ``fit``."""
         check_is_fitted(self, "mean_")
         X = check_array(X)
         check_n_features(self, X)
         return (X - self.mean_) / self.scale_
 
-    def fit_transform(self, X, y=None) -> np.ndarray:
+    def fit_transform(self, X: ArrayLike, y: ArrayLike | None = None) -> np.ndarray:
         """Fit to ``X`` and return the standardized ``X``."""
         return self.fit(X).transform(X)
 
-    def inverse_transform(self, Z) -> np.ndarray:
+    def inverse_transform(self, Z: ArrayLike) -> np.ndarray:
         """Map standardized data back to the original units."""
         check_is_fitted(self, "mean_")
         Z = check_array(Z, name="Z")
@@ -94,9 +100,9 @@ class StandardScaler(BaseEstimator):
 def train_test_split(
     *arrays,
     test_size: float = 0.25,
-    random_state=None,
-    stratify=None,
-):
+    random_state: SeedLike = None,
+    stratify: ArrayLike | None = None,
+) -> list[np.ndarray]:
     """Randomly split arrays into training and test subsets.
 
     Parameters

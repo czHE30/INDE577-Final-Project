@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 import numpy as np
 
-from ._validation import check_positive_int, check_random_state
+from ._validation import ArrayLike, SeedLike, check_positive_int, check_random_state
 from .preprocessing import StandardScaler, kfold_indices
 
 __all__ = ["cross_val_score", "bootstrap_ci"]
@@ -14,13 +14,13 @@ __all__ = ["cross_val_score", "bootstrap_ci"]
 
 def cross_val_score(
     make_estimator: Callable[[], object],
-    X,
-    y,
+    X: ArrayLike,
+    y: ArrayLike,
     score: Callable[[np.ndarray, np.ndarray], float] | None = None,
     *,
     n_splits: int = 5,
     standardize: bool = True,
-    random_state=None,
+    random_state: SeedLike = None,
 ) -> np.ndarray:
     """K-fold cross-validated scores, refitting preprocessing inside each fold.
 
@@ -67,13 +67,13 @@ def cross_val_score(
 
 
 def bootstrap_ci(
-    y_true,
-    y_pred,
+    y_true: ArrayLike,
+    y_pred: ArrayLike,
     metric: Callable[[np.ndarray, np.ndarray], float],
     *,
     n_resamples: int = 2000,
     level: float = 0.95,
-    random_state=None,
+    random_state: SeedLike = None,
 ) -> tuple[float, float, float]:
     """Percentile bootstrap confidence interval for a test-set metric.
 

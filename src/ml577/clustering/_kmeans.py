@@ -5,6 +5,8 @@ from __future__ import annotations
 import numpy as np
 
 from .._validation import (
+    ArrayLike,
+    SeedLike,
     check_array,
     check_is_fitted,
     check_n_features,
@@ -79,7 +81,7 @@ class KMeans(BaseEstimator):
         n_init: int = 10,
         max_iter: int = 300,
         tol: float = 1e-6,
-        random_state=None,
+        random_state: SeedLike = None,
     ) -> None:
         self.n_clusters = n_clusters
         self.init = init
@@ -125,7 +127,7 @@ class KMeans(BaseEstimator):
         inertia = float(np.sum((X - centers[labels]) ** 2))
         return centers, labels, inertia, it
 
-    def fit(self, X, y=None) -> KMeans:
+    def fit(self, X: ArrayLike, y: ArrayLike | None = None) -> KMeans:
         """Cluster ``X``.
 
         Parameters
@@ -161,18 +163,18 @@ class KMeans(BaseEstimator):
         self.n_features_in_ = X.shape[1]
         return self
 
-    def predict(self, X) -> np.ndarray:
+    def predict(self, X: ArrayLike) -> np.ndarray:
         """Assign each row of ``X`` to its nearest learned center."""
         check_is_fitted(self, "cluster_centers_")
         X = check_array(X)
         check_n_features(self, X)
         return np.argmin(_sq_distances(X, self.cluster_centers_), axis=1)
 
-    def fit_predict(self, X, y=None) -> np.ndarray:
+    def fit_predict(self, X: ArrayLike, y: ArrayLike | None = None) -> np.ndarray:
         """Fit and return the training labels."""
         return self.fit(X).labels_
 
-    def transform(self, X) -> np.ndarray:
+    def transform(self, X: ArrayLike) -> np.ndarray:
         """Return the Euclidean distance from each row to every center."""
         check_is_fitted(self, "cluster_centers_")
         X = check_array(X)

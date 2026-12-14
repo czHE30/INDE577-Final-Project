@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .._validation import check_array, check_is_fitted, check_n_features
+from .._validation import ArrayLike, check_array, check_is_fitted, check_n_features
 from ..base import BaseEstimator
 
 __all__ = ["PCA"]
@@ -62,7 +62,7 @@ class PCA(BaseEstimator):
     def __init__(self, n_components: int | float | None = None) -> None:
         self.n_components = n_components
 
-    def fit(self, X, y=None) -> PCA:
+    def fit(self, X: ArrayLike, y: ArrayLike | None = None) -> PCA:
         """Compute the principal axes of ``X``.
 
         Parameters
@@ -120,7 +120,7 @@ class PCA(BaseEstimator):
         self.n_features_in_ = p
         return self
 
-    def transform(self, X) -> np.ndarray:
+    def transform(self, X: ArrayLike) -> np.ndarray:
         """Project ``X`` onto the principal axes (the component scores).
 
         Parameters
@@ -136,11 +136,11 @@ class PCA(BaseEstimator):
         check_n_features(self, X)
         return (X - self.mean_) @ self.components_.T
 
-    def fit_transform(self, X, y=None) -> np.ndarray:
+    def fit_transform(self, X: ArrayLike, y: ArrayLike | None = None) -> np.ndarray:
         """Fit the model and return the component scores of ``X``."""
         return self.fit(X).transform(X)
 
-    def inverse_transform(self, Z) -> np.ndarray:
+    def inverse_transform(self, Z: ArrayLike) -> np.ndarray:
         """Map component scores back to the original feature space.
 
         With fewer components than features this is the best rank-k
@@ -155,7 +155,7 @@ class PCA(BaseEstimator):
             )
         return Z @ self.components_ + self.mean_
 
-    def reconstruction_error(self, X) -> float:
+    def reconstruction_error(self, X: ArrayLike) -> float:
         """Mean squared reconstruction error of ``X`` with the kept components."""
         X = check_array(X)
         X_hat = self.inverse_transform(self.transform(X))

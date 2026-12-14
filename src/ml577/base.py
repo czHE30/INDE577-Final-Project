@@ -16,6 +16,8 @@ import inspect
 
 import numpy as np
 
+from ._validation import ArrayLike
+
 __all__ = ["BaseEstimator", "RegressorMixin", "ClassifierMixin"]
 
 
@@ -67,7 +69,7 @@ class BaseEstimator:
 class RegressorMixin:
     """Add an R^2 ``score`` method to regressors."""
 
-    def score(self, X, y) -> float:
+    def score(self, X: ArrayLike, y: ArrayLike) -> float:
         """Return the coefficient of determination R^2 on ``(X, y)``.
 
         R^2 = 1 - sum((y - y_hat)^2) / sum((y - mean(y))^2).
@@ -82,6 +84,6 @@ class RegressorMixin:
 class ClassifierMixin:
     """Add an accuracy ``score`` method to classifiers."""
 
-    def score(self, X, y) -> float:
+    def score(self, X: ArrayLike, y: ArrayLike) -> float:
         """Return the mean accuracy of ``predict(X)`` against ``y``."""
         return float(np.mean(self.predict(X) == np.asarray(y)))

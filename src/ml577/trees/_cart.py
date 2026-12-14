@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
 
 from .._validation import (
+    ArrayLike,
+    SeedLike,
     check_array,
     check_is_fitted,
     check_n_features,
@@ -86,9 +89,9 @@ class _BaseDecisionTree(BaseEstimator):
         max_depth: int | None = None,
         min_samples_split: int = 2,
         min_samples_leaf: int = 1,
-        max_features=None,
+        max_features: int | float | str | None = None,
         min_impurity_decrease: float = 0.0,
-        random_state=None,
+        random_state: SeedLike = None,
     ) -> None:
         self.criterion = criterion
         self.max_depth = max_depth
@@ -262,7 +265,7 @@ class _BaseDecisionTree(BaseEstimator):
             # Do not keep a reference to the training data in the fitted model.
             del self._X, self._rng
 
-    def apply(self, X) -> np.ndarray:
+    def apply(self, X: ArrayLike) -> np.ndarray:
         """Return the index of the leaf that each row of ``X`` falls into.
 
         Parameters
@@ -297,7 +300,9 @@ class _BaseDecisionTree(BaseEstimator):
         check_is_fitted(self, "tree_")
         return int(np.sum(self.tree_.feature == _LEAF))
 
-    def export_text(self, feature_names=None, decimals: int = 3) -> str:
+    def export_text(
+        self, feature_names: Sequence[str] | None = None, decimals: int = 3
+    ) -> str:
         """Return a human-readable description of the fitted tree.
 
         Parameters
@@ -407,9 +412,9 @@ class DecisionTreeClassifier(ClassifierMixin, _BaseDecisionTree):
         max_depth: int | None = None,
         min_samples_split: int = 2,
         min_samples_leaf: int = 1,
-        max_features=None,
+        max_features: int | float | str | None = None,
         min_impurity_decrease: float = 0.0,
-        random_state=None,
+        random_state: SeedLike = None,
     ) -> None:
         super().__init__(
             criterion=criterion,
@@ -441,7 +446,7 @@ class DecisionTreeClassifier(ClassifierMixin, _BaseDecisionTree):
         fn = self._impurity_fn()
         return fn(left, n_left), fn(right, n_right)
 
-    def fit(self, X, y) -> DecisionTreeClassifier:
+    def fit(self, X: ArrayLike, y: ArrayLike) -> DecisionTreeClassifier:
         """Grow the tree on training data.
 
         Parameters
@@ -462,12 +467,12 @@ class DecisionTreeClassifier(ClassifierMixin, _BaseDecisionTree):
             del self._y, self._onehot
         return self
 
-    def predict_proba(self, X) -> np.ndarray:
+    def predict_proba(self, X: ArrayLike) -> np.ndarray:
         """Return the class proportions of the leaf reached by each row."""
         leaves = self.apply(X)  # validates X and the fitted state first
         return self.tree_.value[leaves]
 
-    def predict(self, X) -> np.ndarray:
+    def predict(self, X: ArrayLike) -> np.ndarray:
         """Return the majority class of the leaf reached by each row."""
         scores = self.predict_proba(X)  # checks the fitted state first
         return self.classes_[np.argmax(scores, axis=1)]
@@ -504,9 +509,9 @@ class DecisionTreeRegressor(RegressorMixin, _BaseDecisionTree):
         max_depth: int | None = None,
         min_samples_split: int = 2,
         min_samples_leaf: int = 1,
-        max_features=None,
+        max_features: int | float | str | None = None,
         min_impurity_decrease: float = 0.0,
-        random_state=None,
+        random_state: SeedLike = None,
     ) -> None:
         super().__init__(
             criterion=criterion,
@@ -537,7 +542,7 @@ class DecisionTreeRegressor(RegressorMixin, _BaseDecisionTree):
         var_right = np.maximum(q_right / n_right - (s_right / n_right) ** 2, 0.0)
         return var_left, var_right
 
-    def fit(self, X, y) -> DecisionTreeRegressor:
+    def fit(self, X: ArrayLike, y: ArrayLike) -> DecisionTreeRegressor:
         """Grow the tree on training data.
 
         Parameters
@@ -557,7 +562,7 @@ class DecisionTreeRegressor(RegressorMixin, _BaseDecisionTree):
             del self._y
         return self
 
-    def predict(self, X) -> np.ndarray:
+    def predict(self, X: ArrayLike) -> np.ndarray:
         """Return the mean target of the leaf reached by each row."""
         leaves = self.apply(X)  # validates X and the fitted state first
         return self.tree_.value[leaves]

@@ -3,10 +3,19 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import TypeAlias
 
 import numpy as np
+import numpy.typing as npt
+
+#: Anything NumPy can turn into an array (lists, tuples, arrays, DataFrames).
+ArrayLike: TypeAlias = npt.ArrayLike
+#: Accepted values for ``random_state``: ``None``, an integer seed or a Generator.
+SeedLike: TypeAlias = int | np.random.Generator | None
 
 __all__ = [
+    "ArrayLike",
+    "SeedLike",
     "NotFittedError",
     "check_array",
     "check_X_y",
@@ -22,7 +31,7 @@ class NotFittedError(RuntimeError):
     """Raised when ``predict``-style methods are called before ``fit``."""
 
 
-def check_array(X, *, name: str = "X", ensure_2d: bool = True) -> np.ndarray:
+def check_array(X: ArrayLike, *, name: str = "X", ensure_2d: bool = True) -> np.ndarray:
     """Convert ``X`` to a finite float array and validate its shape.
 
     Parameters
@@ -66,7 +75,9 @@ def check_array(X, *, name: str = "X", ensure_2d: bool = True) -> np.ndarray:
     return arr
 
 
-def check_X_y(X, y, *, y_numeric: bool = True) -> tuple[np.ndarray, np.ndarray]:
+def check_X_y(
+    X: ArrayLike, y: ArrayLike, *, y_numeric: bool = True
+) -> tuple[np.ndarray, np.ndarray]:
     """Validate a feature matrix and a target vector together.
 
     Parameters
@@ -105,7 +116,7 @@ def check_X_y(X, y, *, y_numeric: bool = True) -> tuple[np.ndarray, np.ndarray]:
     return X, y_arr
 
 
-def check_is_fitted(estimator, attributes: str | Sequence[str]) -> None:
+def check_is_fitted(estimator: object, attributes: str | Sequence[str]) -> None:
     """Raise :class:`NotFittedError` unless all fitted attributes exist.
 
     Parameters
@@ -130,7 +141,7 @@ def check_is_fitted(estimator, attributes: str | Sequence[str]) -> None:
         )
 
 
-def check_n_features(estimator, X: np.ndarray) -> None:
+def check_n_features(estimator: object, X: np.ndarray) -> None:
     """Check that ``X`` has the number of columns seen during ``fit``."""
     if X.shape[1] != estimator.n_features_in_:
         raise ValueError(
@@ -139,7 +150,7 @@ def check_n_features(estimator, X: np.ndarray) -> None:
         )
 
 
-def check_random_state(seed) -> np.random.Generator:
+def check_random_state(seed: SeedLike) -> np.random.Generator:
     """Turn ``seed`` into a :class:`numpy.random.Generator`.
 
     Parameters
@@ -161,7 +172,7 @@ def check_random_state(seed) -> np.random.Generator:
     )
 
 
-def check_positive_int(value, name: str, *, minimum: int = 1) -> int:
+def check_positive_int(value: object, name: str, *, minimum: int = 1) -> int:
     """Validate that ``value`` is an integer greater than or equal to ``minimum``."""
     if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
         raise TypeError(f"{name} must be an integer; got {value!r}.")
@@ -170,7 +181,9 @@ def check_positive_int(value, name: str, *, minimum: int = 1) -> int:
     return int(value)
 
 
-def check_positive_float(value, name: str, *, allow_zero: bool = False) -> float:
+def check_positive_float(
+    value: object, name: str, *, allow_zero: bool = False
+) -> float:
     """Validate that ``value`` is a positive (or non-negative) real number."""
     if isinstance(value, bool) or not isinstance(value, (int, float, np.number)):
         raise TypeError(f"{name} must be a real number; got {value!r}.")

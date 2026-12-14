@@ -6,7 +6,12 @@ from collections import deque
 
 import numpy as np
 
-from .._validation import check_array, check_positive_float, check_positive_int
+from .._validation import (
+    ArrayLike,
+    check_array,
+    check_positive_float,
+    check_positive_int,
+)
 from ..base import BaseEstimator
 from ..neighbors import pairwise_distances
 
@@ -64,7 +69,7 @@ class DBSCAN(BaseEstimator):
         self.min_samples = min_samples
         self.p = p
 
-    def fit(self, X, y=None) -> DBSCAN:
+    def fit(self, X: ArrayLike, y: ArrayLike | None = None) -> DBSCAN:
         """Cluster ``X``.
 
         Parameters
@@ -110,6 +115,6 @@ class DBSCAN(BaseEstimator):
         self.n_features_in_ = X.shape[1]
         return self
 
-    def fit_predict(self, X, y=None) -> np.ndarray:
+    def fit_predict(self, X: ArrayLike, y: ArrayLike | None = None) -> np.ndarray:
         """Fit and return the cluster labels."""
         return self.fit(X).labels_
