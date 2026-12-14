@@ -12,7 +12,9 @@ from ._validation import (
     check_array,
     check_is_fitted,
     check_n_features,
+    check_positive_int,
     check_random_state,
+    check_real,
 )
 from .base import BaseEstimator
 
@@ -41,10 +43,19 @@ def kfold_indices(
     train_idx, val_idx : numpy.ndarray
         Integer index arrays.
     """
-    if n_splits < 2 or n_splits > n_samples:
+    # Validate eagerly (a generator body would only run on the first next()).
+    n_samples = check_positive_int(n_samples, "n_samples")
+    n_splits = check_positive_int(n_splits, "n_splits", minimum=2)
+    if n_splits > n_samples:
         raise ValueError(
             f"n_splits must be between 2 and n_samples={n_samples}; got {n_splits}."
         )
+    return _kfold_folds(n_samples, n_splits, random_state)
+
+
+def _kfold_folds(
+    n_samples: int, n_splits: int, random_state: SeedLike
+) -> Iterator[tuple[np.ndarray, np.ndarray]]:
     perm = check_random_state(random_state).permutation(n_samples)
     folds = np.array_split(perm, n_splits)
     for i, val_idx in enumerate(folds):
@@ -133,8 +144,9 @@ def train_test_split(
     n = arrays[0].shape[0]
     if any(a.shape[0] != n for a in arrays):
         raise ValueError("All arrays must have the same number of samples.")
-    if not 0.0 < float(test_size) < 1.0:
-        raise ValueError(f"test_size must be in (0, 1); got {test_size}.")
+    check_real(
+        test_size, "test_size", low=0, high=1, low_inclusive=False, high_inclusive=False
+    )
     rng = check_random_state(random_state)
 
     if stratify is None:

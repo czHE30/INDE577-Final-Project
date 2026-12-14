@@ -7,6 +7,7 @@ import pytest
 
 from ml577.linear_models import LinearRegression
 from ml577.model_selection import bootstrap_ci, cross_val_score
+from ml577.preprocessing import kfold_indices
 
 
 def test_cross_val_score_perfect_linear_data():
@@ -50,3 +51,40 @@ def test_bootstrap_ci_rejects_bad_input():
         bootstrap_ci([1, 2], [1], lambda a, b: 0.0)
     with pytest.raises(ValueError, match="level"):
         bootstrap_ci([1, 2], [1, 2], lambda a, b: 0.0, level=1.5)
+
+
+@pytest.mark.parametrize(
+    "n_samples, n_splits, error",
+    [
+        (10, 2.5, TypeError),
+        (10, True, TypeError),
+        (10, "3", TypeError),
+        (10, 1, ValueError),
+        (10, 11, ValueError),
+        (10.0, 2, TypeError),
+    ],
+)
+def test_kfold_indices_rejects_bad_n_splits_immediately(n_samples, n_splits, error):
+    # The error is raised by the call itself, before any fold is requested.
+    with pytest.raises(error, match="n_s"):
+        kfold_indices(n_samples, n_splits)
+
+
+def test_bootstrap_ci_reports_when_every_resample_fails():
+    def always_fails(a, b):
+        raise ValueError("undefined on this resample")
+
+    with pytest.raises(ValueError, match="all 50 bootstrap resamples"):
+        bootstrap_ci([0, 1, 1], [0, 1, 0], always_fails, n_resamples=50, random_state=0)
+
+
+@pytest.mark.parametrize("level, error", [("a", TypeError), (0.0, ValueError)])
+def test_bootstrap_ci_rejects_bad_level(level, error):
+    with pytest.raises(error, match="level"):
+        bootstrap_ci([1, 2], [1, 2], lambda a, b: 0.0, level=level)
+
+
+def test_cross_val_score_standardize_must_be_bool():
+    X = np.arange(20.0).reshape(-1, 2)
+    with pytest.raises(TypeError, match="standardize"):
+        cross_val_score(LinearRegression, X, X[:, 0], n_splits=2, standardize="yes")

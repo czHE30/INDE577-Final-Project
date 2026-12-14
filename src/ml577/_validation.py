@@ -24,6 +24,8 @@ __all__ = [
     "check_random_state",
     "check_positive_int",
     "check_positive_float",
+    "check_real",
+    "check_bool",
 ]
 
 
@@ -113,7 +115,26 @@ def check_X_y(
         )
     if y_numeric:
         y_arr = check_array(y_arr, name="y", ensure_2d=False)
+    else:
+        _check_labels(y_arr)
     return X, y_arr
+
+
+def _check_labels(y: np.ndarray) -> None:
+    """Reject missing values (NaN, infinity or None) in a class-label vector."""
+    if y.dtype.kind == "f":
+        if not np.all(np.isfinite(y)):
+            raise ValueError(
+                "y contains NaN or infinite values; class labels must be set."
+            )
+    elif y.dtype.kind == "O":
+        for value in y:
+            if value is None:
+                raise ValueError("y contains None; class labels must be set.")
+            if isinstance(value, (float, np.floating)) and not np.isfinite(value):
+                raise ValueError(
+                    "y contains NaN or infinite values; class labels must be set."
+                )
 
 
 def check_is_fitted(estimator: object, attributes: str | Sequence[str]) -> None:
@@ -192,3 +213,67 @@ def check_positive_float(
         bound = ">= 0" if allow_zero else "> 0"
         raise ValueError(f"{name} must be finite and {bound}; got {value}.")
     return value
+
+
+def check_real(
+    value: object,
+    name: str,
+    *,
+    low: float | None = None,
+    high: float | None = None,
+    low_inclusive: bool = True,
+    high_inclusive: bool = True,
+) -> float:
+    """Validate that ``value`` is a finite real number inside an interval.
+
+    Parameters
+    ----------
+    value : object
+        The value to check. ``bool`` is rejected even though it is an ``int``.
+    name : str
+        Parameter name used in error messages.
+    low, high : float or None, default=None
+        Interval bounds; ``None`` means unbounded on that side.
+    low_inclusive, high_inclusive : bool, default=True
+        Whether each bound itself is allowed.
+
+    Returns
+    -------
+    float
+
+    Raises
+    ------
+    TypeError
+        If ``value`` is not a real number.
+    ValueError
+        If ``value`` is NaN, infinite, or outside the interval.
+    """
+    if isinstance(value, (bool, np.bool_)) or not isinstance(
+        value, (int, float, np.integer, np.floating)
+    ):
+        raise TypeError(f"{name} must be a real number; got {value!r}.")
+    number = float(value)
+    too_low = low is not None and (number < low if low_inclusive else number <= low)
+    too_high = high is not None and (
+        number > high if high_inclusive else number >= high
+    )
+    if not np.isfinite(number) or too_low or too_high:
+        if low is not None and high is not None:
+            left = "[" if low_inclusive else "("
+            right = "]" if high_inclusive else ")"
+            bound = f"in {left}{low:g}, {high:g}{right}"
+        elif low is not None:
+            bound = f"{'>=' if low_inclusive else '>'} {low:g}"
+        elif high is not None:
+            bound = f"{'<=' if high_inclusive else '<'} {high:g}"
+        else:
+            bound = "finite"
+        raise ValueError(f"{name} must be a real number {bound}; got {value!r}.")
+    return number
+
+
+def check_bool(value: object, name: str) -> bool:
+    """Validate that ``value`` is ``True`` or ``False`` (``numpy.bool_`` allowed)."""
+    if not isinstance(value, (bool, np.bool_)):
+        raise TypeError(f"{name} must be True or False; got {value!r}.")
+    return bool(value)

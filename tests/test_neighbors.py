@@ -80,3 +80,26 @@ def test_rejects_bad_hyperparameters(kwargs, match):
         KNeighborsClassifier(**kwargs).fit(
             [[0.0], [1.0], [2.0], [3.0], [4.0], [5.0]], [0, 1, 0, 1, 0, 1]
         )
+
+
+@pytest.mark.parametrize("Est", [KNeighborsClassifier, KNeighborsRegressor])
+@pytest.mark.parametrize(
+    "p, error",
+    [
+        (True, TypeError),
+        ("2", TypeError),
+        (0, ValueError),
+        (-1, ValueError),
+        (np.nan, ValueError),
+        (np.inf, ValueError),
+    ],
+)
+def test_rejects_bad_minkowski_p(Est, p, error):
+    with pytest.raises(error, match="p must be a real number"):
+        Est(n_neighbors=1, p=p).fit([[0.0], [1.0]], [0, 1])
+
+
+def test_numpy_p_is_accepted():
+    X = np.array([[0.0, 0.0], [3.0, 4.0], [1.0, 1.0]])
+    knn = KNeighborsRegressor(n_neighbors=1, p=np.float64(1.0)).fit(X, [0.0, 1.0, 2.0])
+    np.testing.assert_allclose(knn.kneighbors([[3.0, 3.0]])[0], [[1.0]])
