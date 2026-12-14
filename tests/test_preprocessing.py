@@ -6,7 +6,12 @@ import numpy as np
 import pytest
 
 from ml577 import NotFittedError
-from ml577._validation import check_positive_int, check_random_state
+from ml577._validation import (
+    check_bool,
+    check_positive_int,
+    check_random_state,
+    check_real,
+)
 from ml577.preprocessing import StandardScaler, train_test_split
 
 
@@ -58,6 +63,12 @@ def test_split_rejects_bad_test_size(test_size):
         train_test_split(np.zeros((10, 1)), test_size=test_size)
 
 
+@pytest.mark.parametrize("test_size", ["0.2", None, True])
+def test_split_rejects_non_numeric_test_size(test_size):
+    with pytest.raises(TypeError, match="test_size"):
+        train_test_split(np.zeros((10, 1)), test_size=test_size)
+
+
 def test_split_rejects_length_mismatch():
     with pytest.raises(ValueError, match="same number"):
         train_test_split(np.zeros((10, 1)), np.zeros(9))
@@ -89,3 +100,31 @@ def test_kfold_partitions_every_sample_once():
     assert sorted(seen) == list(range(23))
     with pytest.raises(ValueError, match="n_splits"):
         list(kfold_indices(3, n_splits=5))
+
+
+def test_real_helper_bounds_and_messages():
+    assert check_real(0, "m", low=0, high=1, high_inclusive=False) == 0.0
+    assert check_real(np.float32(0.5), "m", low=0, high=1) == 0.5
+    with pytest.raises(ValueError, match=r"m must be a real number in \[0, 1\); got 1"):
+        check_real(1, "m", low=0, high=1, high_inclusive=False)
+    with pytest.raises(ValueError, match="> 0"):
+        check_real(0.0, "s", low=0, low_inclusive=False)
+    with pytest.raises(ValueError, match="finite"):
+        check_real(np.nan, "x")
+    for bad in (True, np.bool_(False), "1", None, [1.0]):
+        with pytest.raises(TypeError, match="real number"):
+            check_real(bad, "x")
+
+
+def test_bool_helper_accepts_only_bools():
+    assert check_bool(True, "flag") is True
+    assert check_bool(np.bool_(False), "flag") is False
+    for bad in (0, 1, "yes", None, 1.0):
+        with pytest.raises(TypeError, match="flag must be True or False"):
+            check_bool(bad, "flag")
+
+
+def test_standard_scaler_get_params_is_empty():
+    # StandardScaler has no hyperparameters; get_params must not pick up the
+    # *args of object.__init__.
+    assert StandardScaler().get_params() == {}

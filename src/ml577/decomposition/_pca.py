@@ -91,8 +91,8 @@ class PCA(BaseEstimator):
         if n < 2:
             raise ValueError("PCA needs at least two samples.")
         max_k = min(n, p)
-        self.mean_ = X.mean(axis=0)
-        Xc = X - self.mean_
+        mean = X.mean(axis=0)
+        Xc = X - mean
         _, s, Vt = np.linalg.svd(Xc, full_matrices=False)
 
         # Deterministic sign convention.
@@ -121,6 +121,8 @@ class PCA(BaseEstimator):
             raise TypeError(f"n_components must be None, int, or float; got {k!r}.")
         k = int(min(k, max_k))
 
+        # Assigned only now, so a bad n_components leaves no partial fit.
+        self.mean_ = mean
         self.components_ = Vt[:k]
         self.singular_values_ = s[:k]
         self.explained_variance_ = var[:k]

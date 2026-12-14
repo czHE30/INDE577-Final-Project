@@ -257,8 +257,9 @@ class _BaseDecisionTree(BaseEstimator):
         self.feature_importances_ = importances / total if total > 0 else importances
 
     def _fit(self, X: np.ndarray) -> None:
+        # The caller has already run _validate_params, before setting any
+        # fitted attribute, so bad hyperparameters never leave partial state.
         self.n_features_in_ = X.shape[1]
-        self._validate_params(X.shape[1])
         self._rng = check_random_state(self.random_state)
         self._X = X
         try:
@@ -519,6 +520,7 @@ class DecisionTreeClassifier(ClassifierMixin, _BaseDecisionTree):
             ``y`` are not valid arrays with the same number of samples.
         """
         X, y = check_X_y(X, y, y_numeric=False)
+        self._validate_params(X.shape[1])
         self.classes_, self._y = np.unique(y, return_inverse=True)
         self._onehot = np.eye(self.classes_.size)[self._y]
         try:
@@ -667,6 +669,7 @@ class DecisionTreeRegressor(RegressorMixin, _BaseDecisionTree):
             ``y`` are not valid arrays with the same number of samples.
         """
         X, y = check_X_y(X, y)
+        self._validate_params(X.shape[1])
         self._y = y
         try:
             self._fit(X)

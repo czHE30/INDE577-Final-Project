@@ -6,7 +6,14 @@ from collections.abc import Callable
 
 import numpy as np
 
-from ._validation import ArrayLike, SeedLike, check_positive_int, check_random_state
+from ._validation import (
+    ArrayLike,
+    SeedLike,
+    check_bool,
+    check_positive_int,
+    check_random_state,
+    check_real,
+)
 from .preprocessing import StandardScaler, kfold_indices
 
 __all__ = ["cross_val_score", "bootstrap_ci"]
@@ -61,6 +68,7 @@ def cross_val_score(
     X = np.asarray(X, dtype=float)
     y = np.asarray(y)
     check_positive_int(n_splits, "n_splits", minimum=2)
+    standardize = check_bool(standardize, "standardize")
     scores = []
     for train_idx, val_idx in kfold_indices(len(X), n_splits, random_state):
         X_tr, X_val = X[train_idx], X[val_idx]
@@ -124,8 +132,7 @@ def bootstrap_ci(
     y_true, y_pred = np.asarray(y_true), np.asarray(y_pred)
     if y_true.shape[0] != y_pred.shape[0]:
         raise ValueError("y_true and y_pred must have the same length.")
-    if not 0.0 < level < 1.0:
-        raise ValueError(f"level must be in (0, 1); got {level}.")
+    check_real(level, "level", low=0, high=1, low_inclusive=False, high_inclusive=False)
     n_resamples = check_positive_int(n_resamples, "n_resamples")
     rng = check_random_state(random_state)
     n = y_true.shape[0]
@@ -136,6 +143,12 @@ def bootstrap_ci(
             stats.append(metric(y_true[idx], y_pred[idx]))
         except ValueError:  # e.g. AUC on a resample with a single class
             continue
+    if not stats:
+        raise ValueError(
+            f"metric raised ValueError on all {n_resamples} bootstrap resamples, "
+            "so no interval can be computed (for example, AUC when the test set "
+            "has a single class)."
+        )
     alpha = (1.0 - level) / 2.0
     lower, upper = np.quantile(stats, [alpha, 1.0 - alpha])
     return float(metric(y_true, y_pred)), float(lower), float(upper)

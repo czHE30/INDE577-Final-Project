@@ -119,3 +119,38 @@ def test_dbscan_everything_noise_when_eps_tiny():
 def test_dbscan_rejects_bad_hyperparameters(kwargs, match):
     with pytest.raises(ValueError, match=match):
         DBSCAN(**kwargs).fit([[0.0], [1.0]])
+
+
+@pytest.mark.parametrize(
+    "p, error",
+    [
+        (0, ValueError),
+        (-1, ValueError),
+        (0.5, ValueError),
+        (np.inf, ValueError),
+        (np.nan, ValueError),
+        (True, TypeError),
+        ("2", TypeError),
+    ],
+)
+def test_dbscan_rejects_bad_minkowski_p(p, error):
+    with pytest.raises(error, match="p must be a real number"):
+        DBSCAN(p=p).fit([[0.0], [1.0]])
+
+
+def test_dbscan_accepts_int_float_and_numpy_p():
+    X, _ = _blobs(7)
+    ref = DBSCAN(eps=1.0, min_samples=4, p=1).fit(X).labels_
+    for p in (1.0, np.float64(1.0), np.int64(1)):
+        np.testing.assert_array_equal(
+            DBSCAN(eps=1.0, min_samples=4, p=p).fit(X).labels_, ref
+        )
+
+
+@pytest.mark.parametrize(
+    "kwargs, error",
+    [({"tol": "x"}, TypeError), ({"tol": -1.0}, ValueError)],
+)
+def test_kmeans_rejects_bad_tol(kwargs, error):
+    with pytest.raises(error, match="tol"):
+        KMeans(n_clusters=1, **kwargs).fit([[0.0], [1.0]])

@@ -135,3 +135,12 @@ def test_unsupervised_estimators_reject_nan():
 def test_non_numeric_input_raises_type_error():
     with pytest.raises(TypeError, match="numeric"):
         LinearRegression().fit([["a", "b"], ["c", "d"]], [1.0, 2.0])
+
+
+@pytest.mark.parametrize("est", CLASSIFIERS, ids=repr)
+@pytest.mark.parametrize("bad", [np.nan, np.inf, None])
+def test_classifiers_reject_missing_labels(est, bad):
+    y = Y_CLF.astype(object if bad is None else float)
+    y[5] = bad
+    with pytest.raises(ValueError, match="y contains"):
+        type(est)(**est.get_params()).fit(X, y)

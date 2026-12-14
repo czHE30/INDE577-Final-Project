@@ -10,6 +10,7 @@ from .._validation import (
     check_is_fitted,
     check_n_features,
     check_positive_int,
+    check_real,
     check_X_y,
 )
 from ..base import BaseEstimator, ClassifierMixin, RegressorMixin
@@ -74,8 +75,7 @@ class _KNeighborsBase(BaseEstimator):
             raise ValueError(
                 f"weights must be 'uniform' or 'distance'; got {self.weights!r}."
             )
-        if not (isinstance(self.p, (int, float)) and self.p >= 1):
-            raise ValueError(f"p must be a number >= 1; got {self.p!r}.")
+        check_real(self.p, "p", low=1)  # Minkowski distances need p >= 1
         return k
 
     def kneighbors(self, X: ArrayLike) -> tuple[np.ndarray, np.ndarray]:

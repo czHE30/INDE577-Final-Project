@@ -8,6 +8,7 @@ from .._validation import (
     ArrayLike,
     SeedLike,
     check_array,
+    check_bool,
     check_is_fitted,
     check_n_features,
     check_positive_int,
@@ -76,17 +77,28 @@ class _BaseForest(BaseEstimator):
         self.oob_score = oob_score
         self.random_state = random_state
 
-    def _fit_trees(self, X: np.ndarray, y: np.ndarray) -> list[np.ndarray]:
-        """Fit every tree; return the in-bag row indices of each tree."""
+    def _validate_params(self) -> tuple[int, bool, bool]:
+        """Return ``(n_estimators, bootstrap, oob_score)`` after checking them."""
         n_trees = check_positive_int(self.n_estimators, "n_estimators")
-        if self.oob_score and not self.bootstrap:
+        bootstrap = check_bool(self.bootstrap, "bootstrap")
+        oob_score = check_bool(self.oob_score, "oob_score")
+        if oob_score and not bootstrap:
             raise ValueError("oob_score=True requires bootstrap=True.")
+        return n_trees, bootstrap, oob_score
+
+    def _fit_trees(
+        self, X: np.ndarray, y: np.ndarray, n_trees: int, bootstrap: bool
+    ) -> tuple[list, list[np.ndarray]]:
+        """Fit every tree; return the trees and the in-bag row indices of each.
+
+        Nothing is stored on the estimator here, so a tree that fails to fit
+        (for example because of a bad ``max_depth``) leaves no partial forest.
+        """
         rng = check_random_state(self.random_state)
         n = X.shape[0]
-        self.n_features_in_ = X.shape[1]
-        self.estimators_, in_bag = [], []
+        estimators, in_bag = [], []
         for _ in range(n_trees):
-            idx = rng.integers(0, n, size=n) if self.bootstrap else np.arange(n)
+            idx = rng.integers(0, n, size=n) if bootstrap else np.arange(n)
             tree = self._tree_class(
                 max_depth=self.max_depth,
                 min_samples_split=self.min_samples_split,
@@ -95,12 +107,21 @@ class _BaseForest(BaseEstimator):
                 random_state=rng,  # shared generator: trees differ, run reproducible
             )
             tree.fit(X[idx], y[idx])
-            self.estimators_.append(tree)
+            estimators.append(tree)
             in_bag.append(idx)
+        return estimators, in_bag
+
+    def _store_fit(self, X: np.ndarray, estimators: list, oob: float | None) -> None:
+        """Copy the results of a successful fit onto the estimator."""
+        self.estimators_ = estimators
         self.feature_importances_ = np.mean(
-            [t.feature_importances_ for t in self.estimators_], axis=0
+            [t.feature_importances_ for t in estimators], axis=0
         )
-        return in_bag
+        self.n_features_in_ = X.shape[1]
+        if oob is not None:
+            self.oob_score_ = oob
+        elif hasattr(self, "oob_score_"):
+            del self.oob_score_  # left over from an earlier fit with oob_score=True
 
     def _check_X(self, X: ArrayLike) -> np.ndarray:
         check_is_fitted(self, "estimators_")
@@ -149,20 +170,24 @@ class RandomForestClassifier(ClassifierMixin, _BaseForest):
             invalid, or ``X`` and ``y`` are not valid arrays with the same
             number of samples.
         """
+        n_trees, bootstrap, oob_score = self._validate_params()
         X, y = check_X_y(X, y, y_numeric=False)
-        self.classes_, y_idx = np.unique(y, return_inverse=True)
-        in_bag = self._fit_trees(X, y_idx)
-        if self.oob_score:
-            k = self.classes_.size
+        classes, y_idx = np.unique(y, return_inverse=True)
+        estimators, in_bag = self._fit_trees(X, y_idx, n_trees, bootstrap)
+        oob_result = None
+        if oob_score:
+            k = classes.size
             votes = np.zeros((X.shape[0], k))
-            for tree, idx in zip(self.estimators_, in_bag, strict=True):
+            for tree, idx in zip(estimators, in_bag, strict=True):
                 oob = np.setdiff1d(np.arange(X.shape[0]), idx)
                 if oob.size:
                     votes[oob[:, None], tree.classes_[None, :]] += tree.predict_proba(
                         X[oob]
                     )
             seen = votes.sum(axis=1) > 0
-            self.oob_score_ = float(np.mean(np.argmax(votes[seen], 1) == y_idx[seen]))
+            oob_result = float(np.mean(np.argmax(votes[seen], 1) == y_idx[seen]))
+        self.classes_ = classes
+        self._store_fit(X, estimators, oob_result)
         return self
 
     def predict_proba(self, X: ArrayLike) -> np.ndarray:
@@ -283,12 +308,14 @@ class RandomForestRegressor(RegressorMixin, _BaseForest):
             invalid, or ``X`` and ``y`` are not valid arrays with the same
             number of samples.
         """
+        n_trees, bootstrap, oob_score = self._validate_params()
         X, y = check_X_y(X, y)
-        in_bag = self._fit_trees(X, y)
-        if self.oob_score:
+        estimators, in_bag = self._fit_trees(X, y, n_trees, bootstrap)
+        oob_result = None
+        if oob_score:
             total = np.zeros(X.shape[0])
             count = np.zeros(X.shape[0])
-            for tree, idx in zip(self.estimators_, in_bag, strict=True):
+            for tree, idx in zip(estimators, in_bag, strict=True):
                 oob = np.setdiff1d(np.arange(X.shape[0]), idx)
                 if oob.size:
                     total[oob] += tree.predict(X[oob])
@@ -297,7 +324,8 @@ class RandomForestRegressor(RegressorMixin, _BaseForest):
             pred = total[seen] / count[seen]
             resid = np.sum((y[seen] - pred) ** 2)
             tot = np.sum((y[seen] - y[seen].mean()) ** 2)
-            self.oob_score_ = float(1 - resid / tot) if tot > 0 else 0.0
+            oob_result = float(1 - resid / tot) if tot > 0 else 0.0
+        self._store_fit(X, estimators, oob_result)
         return self
 
     def predict(self, X: ArrayLike) -> np.ndarray:
