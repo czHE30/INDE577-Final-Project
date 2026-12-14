@@ -134,7 +134,7 @@ class Pipeline(BaseEstimator):
 
         Returns
         -------
-        Pipeline
+        self : Pipeline
             The fitted pipeline.
 
         Raises
@@ -259,7 +259,30 @@ class Pipeline(BaseEstimator):
         return final.transform(self._transform_before_final(X))
 
     def fit_transform(self, X: ArrayLike, y: ArrayLike | None = None) -> np.ndarray:
-        """Fit the pipeline and return the transformed training data."""
+        """Fit the pipeline and return the transformed training data.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Training data.
+        y : array-like of shape (n_samples,), optional
+            Target passed to every step's ``fit``.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples, n_output_features)
+            ``X`` passed through every fitted step, including the last one,
+            which must therefore have a ``transform`` method.
+
+        Raises
+        ------
+        TypeError
+            If ``steps`` is invalid.
+        ValueError
+            If ``steps`` is empty or has repeated names, or ``X`` is invalid.
+        AttributeError
+            If the last step has no ``transform`` method.
+        """
         return self.fit(X, y).transform(X)
 
 
