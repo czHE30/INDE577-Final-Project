@@ -1,0 +1,75 @@
+{
+  "source_folder_name": "panels_2026-11-24",
+  "inputs": {
+    "model_attributes.csv": {
+      "sha256": "13e800fed428c632fce2b5942ec183c2c1bd827f2d7ad72a4bd7159e3308ed7b",
+      "rows": 743
+    },
+    "panel_model_day.csv": {
+      "sha256": "e19114bf49b13ddfc218af6406c2ad6e55d66b491f93fe5f0da6a6625788f3ea",
+      "rows": 34450
+    },
+    "panel_model_day_balanced.csv": {
+      "sha256": "fda93f219f37f80b02e20fbea6a6869d3f7d78b59723f7e68e489d56670a7d98",
+      "rows": 178104
+    },
+    "panel_author_day.csv": {
+      "sha256": "46d40c095bfa5cbf39209dcb3a163752d93f9708532847bf9983d2a1760616ec",
+      "rows": 10000
+    },
+    "market_day.csv": {
+      "sha256": "f20bf8775986aded7203b5093e2a14e78bcfd62b268a1092519d2c5fa71fc479",
+      "rows": 689
+    },
+    "ranking_slug_matches.csv": {
+      "sha256": "754212d779ec0d503bc772736d88f56c7a33e1646cbf0197af7c03a55eb00f46",
+      "rows": 459
+    },
+    "app_attributes.csv": {
+      "sha256": "b5d9ff248e0fc01227b1053dec3f38ef3f4bb84ff83973f5f0767760cabd7e48",
+      "rows": 3445
+    },
+    "panel_app_day.csv": {
+      "sha256": "048a7c52a48b4db4961e9ae6794c1ccfbacabf71eae954917c1afdc926d3724b",
+      "rows": 17000
+    },
+    "panel_app_week.csv": {
+      "sha256": "64cf4bcc3cb3edb2971672428632ea7d2dc8ecce77394aa3e253c7e9f09ada31",
+      "rows": 19800
+    },
+    "panel_app_month.csv": {
+      "sha256": "689b42320865e0130b2fd6e18477da13047542f7de48f081ea0fd7bf2931fa5c",
+      "rows": 4600
+    },
+    "model_attributes_daily.csv": {
+      "sha256": "76c752da1ad598129a5ec5599e8d42db9b9ad6fe60813729fd21078c9c54bf9b",
+      "rows": 1475
+    },
+    "endpoints_combined_daily.csv": {
+      "sha256": "b545e5fd8cb2a02ddc8b6bc20f10f28253bc6c401874e7d53248043ec214352f",
+      "rows": 3289
+    },
+    "benchmarks_unique_daily.csv": {
+      "sha256": "c66e08b6e5565bd7e39d14bff6f87e87b4ac6a4111a20653e9e842487cdd043c",
+      "rows": 1370
+    },
+    "design_arena_daily.csv": {
+      "sha256": "5805c029777e3ddef42aa6618ee1ca9acd21a8680cd1fcb1484a27493aaa5cb2",
+      "rows": 4191
+    }
+  },
+  "outputs": {
+    "openrouter_models.csv": {
+      "sha256": "90214531050750795de311b32888bb5b54e4eb41e77fe3b51b27447a0f81d89a",
+      "rows": 743
+    },
+    "openrouter_market_day.csv": {
+      "sha256": "f20bf8775986aded7203b5093e2a14e78bcfd62b268a1092519d2c5fa71fc479",
+      "rows": 689
+    },
+    "source_inventory.csv": {
+      "sha256": "8553937356b93f581b42abe602d5b5c4dc89b17833c264b4a7ef47de2d58e9e4",
+      "rows": 14
+    }
+  }
+}
