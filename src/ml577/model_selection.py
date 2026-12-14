@@ -32,7 +32,9 @@ def cross_val_score(
     make_estimator : callable
         Zero-argument function returning a fresh, unfitted estimator.
     X : array-like of shape (n_samples, n_features)
+        Features (converted to float).
     y : array-like of shape (n_samples,)
+        Targets or class labels.
     score : callable, optional
         Metric ``score(y_true, y_pred) -> float`` computed on each validation
         fold; defaults to the estimator's own ``score`` method (R^2 for
@@ -47,7 +49,14 @@ def cross_val_score(
     Returns
     -------
     numpy.ndarray of shape (n_splits,)
-        One score per fold.
+        One score per fold (float64), in fold order.
+
+    Raises
+    ------
+    TypeError
+        If ``n_splits`` is not an integer.
+    ValueError
+        If ``n_splits`` is smaller than 2 or larger than ``n_samples``.
     """
     X = np.asarray(X, dtype=float)
     y = np.asarray(y)
@@ -98,6 +107,19 @@ def bootstrap_ci(
     -------
     estimate, lower, upper : float
         The metric on the full test set and the interval bounds.
+
+    Raises
+    ------
+    ValueError
+        If ``y_true`` and ``y_pred`` have different lengths, ``level`` is not
+        in (0, 1), or ``n_resamples`` is smaller than 1.
+
+    Notes
+    -----
+    The bounds are the ``(1 - level) / 2`` and ``(1 + level) / 2`` quantiles
+    of the resampled metric values. Resamples on which ``metric`` raises
+    ``ValueError`` (for example AUC on a resample with a single class) are
+    skipped.
     """
     y_true, y_pred = np.asarray(y_true), np.asarray(y_pred)
     if y_true.shape[0] != y_pred.shape[0]:
