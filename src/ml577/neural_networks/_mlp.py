@@ -68,9 +68,11 @@ class MLPClassifier(ClassifierMixin, BaseEstimator):
             + \frac{\alpha}{2}\sum_\ell \lVert W^{(\ell)} \rVert_F^2
 
     with mini-batch stochastic gradient descent. Gradients come from
-    backpropagation: the output error is :math:`\delta^{(L)} = \hat P - Y`, and
+    backpropagation: for a mini-batch of :math:`m` rows the output error is
+    :math:`\delta^{(L)} = (\hat P - Y)/m`, hidden layers receive
     :math:`\delta^{(\ell)} = (\delta^{(\ell+1)} W^{(\ell+1)\top}) \odot
-    \sigma'(z^{(\ell)})` for hidden layers.
+    \sigma'(z^{(\ell)})`, and the weight gradient of layer :math:`\ell` is
+    :math:`a^{(\ell-1)\top} \delta^{(\ell)} + \alpha W^{(\ell)}`.
 
     Parameters
     ----------

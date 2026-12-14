@@ -50,7 +50,10 @@ $$J = -\frac{1}{n}\sum_i \log \hat p_{i, y_i} + \frac{\alpha}{2}\sum_\ell \lVert
    consecutive epochs. A non-finite loss raises `FloatingPointError`.
 
 The stopping rule uses the training loss. To choose the number of epochs or
-the penalty on held-out data, use a validation split, as notebook 03 does.
+the penalty on held-out data, use a validation split or cross-validation:
+notebook 03 plots validation loss against epochs for three penalties
+(section 5) and chooses the architecture and penalty by 5-fold
+cross-validation (section 6).
 
 ## Hyperparameters
 
@@ -72,8 +75,9 @@ regression on tabular data with few features; notebook 03 compares the two.
 
 ## What the tests check
 
-* Backpropagation gradients match finite differences for a two-hidden-layer
-  network with tanh and with sigmoid activations.
+* Backpropagation gradients, computed in the test with the same formulas as
+  `fit` and the package's own forward pass and loss, match finite differences
+  for a two-hidden-layer network with tanh and with sigmoid activations.
 * Softmax rows sum to one and stay finite for large scores.
 * The network learns XOR, which no linear model can fit.
 * Weight shapes follow the architecture.

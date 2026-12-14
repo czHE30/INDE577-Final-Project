@@ -92,10 +92,12 @@ Every notebook states a question, documents the data and features, explores
 them, explains the algorithm (intuition and mathematics), imports the model
 from `ml577`, explains preprocessing and the train/validation/test split,
 evaluates with appropriate metrics and uncertainty, interprets the results, and
-discusses assumptions and limitations. Before the market data, notebooks 01-05
-also show each algorithm on a small toy problem whose answer is known (a noisy
-sine curve, two interleaving "moons", XOR, a correlated two-dimensional cloud),
-so that its behaviour can be seen directly: decision boundaries, variance
+discusses assumptions and limitations. Alongside the market data, notebooks
+01-05 also show most algorithms on a small toy problem whose answer is known
+(01: random forest and boosting on a noisy sine curve; 02: the four
+classifiers on two interleaving "moons"; 03: XOR; 04: a correlated
+two-dimensional cloud; 05: K-means vs DBSCAN on moons with outliers), so that
+their behaviour can be seen directly: decision boundaries, variance
 reduction by averaging, boosting stage by stage, principal axes, and what
 K-means and DBSCAN call a cluster.
 
@@ -304,8 +306,8 @@ uv run python scripts/build_openrouter_dataset.py --source PATH/TO/panels_2026-1
 * **Clustered observations.** Many models come from the same developer and
   share pricing policies, so observations are not independent.
 * **Scale of the implementations.** The library favours clarity over speed
-  (full pairwise distance matrices in KNN and DBSCAN, recursive tree
-  building); it is meant for data sets of up to a few thousand rows.
+  (full pairwise distance matrices in KNN and DBSCAN, node-by-node tree
+  building in Python loops); it is meant for data sets of up to a few thousand rows.
 
 ## License
 
