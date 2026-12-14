@@ -1,0 +1,4 @@
+* text=auto eol=lf
+# Data files are kept byte for byte so that their SHA-256 hashes match data/manifest.json.
+data/*.csv -text
+data/*.json -text
