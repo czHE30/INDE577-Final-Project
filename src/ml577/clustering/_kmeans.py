@@ -106,7 +106,9 @@ class KMeans(BaseEstimator):
             d2 = np.minimum(d2, _sq_distances(X, X[idx][None, :])[:, 0])
         return np.asarray(centers, dtype=float)
 
-    def _lloyd(self, X: np.ndarray, centers: np.ndarray, rng: np.random.Generator):
+    def _lloyd(
+        self, X: np.ndarray, centers: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray, float, int]:
         k = centers.shape[0]
         for it in range(1, int(self.max_iter) + 1):  # noqa: B007 (used below)
             labels = np.argmin(_sq_distances(X, centers), axis=1)
@@ -133,12 +135,21 @@ class KMeans(BaseEstimator):
         Parameters
         ----------
         X : array-like of shape (n_samples, n_features)
+            Training data.
         y : ignored
+            Present for API consistency.
 
         Returns
         -------
-        KMeans
+        self : KMeans
             The fitted estimator.
+
+        Raises
+        ------
+        ValueError
+            If ``init`` is not ``"k-means++"`` or ``"random"``, a
+            hyperparameter is out of range, ``X`` is not a finite non-empty
+            2-D array, or ``n_clusters`` exceeds the number of samples.
         """
         if self.init not in ("k-means++", "random"):
             raise ValueError(
@@ -156,7 +167,7 @@ class KMeans(BaseEstimator):
         rng = check_random_state(self.random_state)
         best = None
         for _ in range(n_init):
-            result = self._lloyd(X, self._seed(X, k, rng), rng)
+            result = self._lloyd(X, self._seed(X, k, rng))
             if best is None or result[2] < best[2]:
                 best = result
         self.cluster_centers_, self.labels_, self.inertia_, self.n_iter_ = best
@@ -164,18 +175,85 @@ class KMeans(BaseEstimator):
         return self
 
     def predict(self, X: ArrayLike) -> np.ndarray:
-        """Assign each row of ``X`` to its nearest learned center."""
+        """Assign each row of ``X`` to its nearest learned center.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Samples to assign.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples,)
+            Integer index (into ``cluster_centers_``) of the closest center in
+            Euclidean distance; ties go to the lower index.
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
+        """
         check_is_fitted(self, "cluster_centers_")
         X = check_array(X)
         check_n_features(self, X)
         return np.argmin(_sq_distances(X, self.cluster_centers_), axis=1)
 
     def fit_predict(self, X: ArrayLike, y: ArrayLike | None = None) -> np.ndarray:
-        """Fit and return the training labels."""
+        """Fit the model and return the cluster label of each training row.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Training data.
+        y : ignored
+            Present for API consistency.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples,)
+            ``labels_`` after fitting, the same as ``fit(X).labels_``.
+
+        Raises
+        ------
+        ValueError
+            If ``init`` is not ``"k-means++"`` or ``"random"``, a
+            hyperparameter is out of range, ``X`` is not a finite non-empty
+            2-D array, or ``n_clusters`` exceeds the number of samples.
+        """
         return self.fit(X).labels_
 
     def transform(self, X: ArrayLike) -> np.ndarray:
-        """Return the Euclidean distance from each row to every center."""
+        r"""Return the Euclidean distance from each row to every center.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Samples to transform.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples, n_clusters)
+            Entry ``[i, j]`` is the distance from ``X[i]`` to
+            ``cluster_centers_[j]``.
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
+
+        Notes
+        -----
+        :math:`D_{ij} = \lVert x_i - \mu_j \rVert_2`. The squared distances
+        are computed as :math:`\lVert x\rVert^2 + \lVert \mu\rVert^2 - 2x^\top\mu`
+        and clipped at zero before the square root. ``predict(X)`` equals the
+        row-wise ``argmin`` of this matrix.
+        """
         check_is_fitted(self, "cluster_centers_")
         X = check_array(X)
         check_n_features(self, X)
