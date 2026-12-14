@@ -1,4 +1,267 @@
-# ml577
+# ml577: machine learning from first principles, applied to the LLM market
 
-Machine-learning algorithms implemented from first principles with NumPy.
-Documentation in progress.
+`ml577` is a small machine-learning library written from scratch in NumPy,
+together with a set of teaching notebooks that apply every algorithm to one
+real data set: the **OpenRouter catalog of large language models** (prices,
+capabilities, hosting, benchmarks) and its **daily usage rankings**.
+
+The project has two goals:
+
+1. **Understand the algorithms.** Each method, from linear regression to
+   DBSCAN, is implemented from its mathematical definition, documented,
+   validated against trusted libraries and tested. scikit-learn is used only
+   as a reference in tests and for evaluation metrics, never as the model.
+2. **Answer real questions about the AI-model market.** What determines the
+   price of an LLM API? Can we tell open-weight from proprietary models from
+   their listings? Which models reach the daily top 50? Do benchmark scores
+   measure one ability or many? What market segments exist?
+
+---
+
+## Contents
+
+- [Quick start](#quick-start)
+- [Repository layout](#repository-layout)
+- [Notebooks and algorithms](#notebooks-and-algorithms)
+- [The package](#the-package)
+- [Testing and continuous integration](#testing-and-continuous-integration)
+- [Data: source, license, and rebuild](#data-source-license-and-rebuild)
+- [Main findings](#main-findings)
+- [Known limitations](#known-limitations)
+
+---
+
+## Quick start
+
+The project uses [uv](https://docs.astral.sh/uv/) for a reproducible,
+locked environment (Python 3.11 or newer; `.python-version` pins 3.12).
+
+```bash
+git clone <this repository>
+cd INDE577-Final-Project
+uv sync --locked              # creates .venv with the exact versions in uv.lock
+uv run pytest                 # run the test suite
+uv run ruff check .           # lint (also covers the notebooks)
+uv run ruff format --check .  # formatting check
+```
+
+To work with the notebooks interactively, open `examples/` in Jupyter or
+VS Code and select the `.venv` interpreter. To re-execute all notebooks top to
+bottom from the command line:
+
+```bash
+uv run python scripts/run_notebooks.py        # all notebooks (a few minutes)
+uv run python scripts/run_notebooks.py 03     # only notebooks whose name starts with 03
+```
+
+The notebooks read the committed files in `data/`, so no download, account or
+API key is needed.
+
+## Repository layout
+
+```
+.
+├── README.md                 this file
+├── LICENSE                   MIT license for the code
+├── pyproject.toml            package metadata, dependency groups, ruff and pytest config
+├── uv.lock                   locked dependency versions
+├── src/ml577/                the library (see "The package")
+│   ├── linear_models/        LinearRegression, LogisticRegression
+│   ├── neural_networks/      MLPClassifier
+│   ├── neighbors/            KNeighborsClassifier, KNeighborsRegressor
+│   ├── trees/                DecisionTreeClassifier, DecisionTreeRegressor
+│   ├── ensembles/            RandomForest{Classifier,Regressor}, GradientBoostingRegressor
+│   ├── decomposition/        PCA
+│   ├── clustering/           KMeans, DBSCAN
+│   ├── datasets/             loaders and feature engineering for the OpenRouter data
+│   ├── preprocessing.py      StandardScaler, train_test_split, kfold_indices
+│   ├── model_selection.py    leakage-safe cross_val_score, bootstrap_ci
+│   ├── base.py               BaseEstimator (get/set_params), score mixins
+│   └── _validation.py        input checks and NotFittedError
+├── examples/                 applied notebooks 00-05 (executed, with outputs)
+├── tests/                    pytest suite for the package, the data and the notebooks
+├── data/                     committed OpenRouter extract and data/README.md
+├── scripts/                  dataset builder and notebook runner
+└── .github/workflows/ci.yml  lint, format and test checks on every push and pull request
+```
+
+## Notebooks and algorithms
+
+Every notebook states a question, documents the data and features, explores
+them, explains the algorithm (intuition and mathematics), imports the model
+from `ml577`, explains preprocessing and the train/validation/test split,
+evaluates with appropriate metrics and uncertainty, interprets the results, and
+discusses assumptions and limitations.
+
+| Notebook | Question | Algorithms (from `ml577`) |
+|---|---|---|
+| [`00_dataset_tour`](examples/00_dataset_tour.ipynb) | How is the OpenRouter data set organized? Units, keys, joins, missingness, sample construction, caveats | (data exploration) |
+| [`01_regression_llm_prices`](examples/01_regression_llm_prices.ipynb) | What explains the price of an LLM API? | Linear regression (normal equations and gradient descent), KNN regression, regression tree, random forest, gradient boosting |
+| [`02_classification_open_weights`](examples/02_classification_open_weights.ipynb) | Can a listing reveal whether a model is open-weight? | Logistic regression, KNN classification, classification tree, random forest |
+| [`03_neural_network_top50_adoption`](examples/03_neural_network_top50_adoption.ipynb) | Which models reach the daily top 50? | Multilayer perceptron, compared with logistic regression |
+| [`04_pca_benchmarks_and_listings`](examples/04_pca_benchmarks_and_listings.ipynb) | Do benchmarks measure one ability? How redundant are the listing features? | PCA, PCA + KNN |
+| [`05_clustering_market_segments`](examples/05_clustering_market_segments.ipynb) | What market segments exist, and which models are outliers? | K-means, DBSCAN (PCA for display) |
+
+Required algorithms and where they are used:
+
+| Algorithm | Class | Notebook(s) |
+|---|---|---|
+| Linear regression | `linear_models.LinearRegression` | 01 |
+| Logistic regression | `linear_models.LogisticRegression` | 02, 03 |
+| Neural network | `neural_networks.MLPClassifier` | 03 |
+| K-nearest neighbors | `neighbors.KNeighborsClassifier`, `KNeighborsRegressor` | 01, 02, 04 |
+| Classification and regression trees | `trees.DecisionTreeClassifier`, `DecisionTreeRegressor` | 01, 02 |
+| Random forest | `ensembles.RandomForestClassifier`, `RandomForestRegressor` | 01, 02 |
+| Other ensemble method | `ensembles.GradientBoostingRegressor` | 01 |
+| PCA | `decomposition.PCA` | 04, 05 |
+| K-means | `clustering.KMeans` | 05 |
+| DBSCAN | `clustering.DBSCAN` | 05 |
+
+## The package
+
+All estimators share one interface, modelled on scikit-learn so that it is
+familiar:
+
+```python
+from ml577.ensembles import RandomForestRegressor
+
+model = RandomForestRegressor(n_estimators=200, max_features=0.33, random_state=0)
+model.fit(X_train, y_train)  # returns self; learned state ends in "_"
+y_hat = model.predict(X_test)
+model.score(X_test, y_test)  # R^2 for regressors, accuracy for classifiers
+model.get_params()
+model.set_params(max_depth=5)
+```
+
+Design rules followed throughout:
+
+* **Implemented, not wrapped.** The core computations are our own: normal
+  equations and gradient descent; softmax cross-entropy; backpropagation with
+  momentum SGD; vectorized distance computations; CART split search with
+  cumulative sums; bootstrap aggregation with out-of-bag scoring; gradient
+  boosting on residuals; PCA via the SVD; Lloyd's algorithm with k-means++
+  seeding; DBSCAN by breadth-first expansion of core points.
+* **Explicit fitted state.** Everything learned is stored in attributes ending
+  in `_` (`coef_`, `tree_`, `components_`, `labels_`, `loss_curve_`, ...).
+  Calling `predict` before `fit` raises `ml577.NotFittedError`.
+* **Input validation with helpful errors.** Wrong dimensions, NaN or infinite
+  values, mismatched lengths, a different number of features at prediction
+  time, and invalid hyperparameters raise `ValueError` or `TypeError` with a
+  message that names the problem.
+* **Reproducibility.** Every stochastic estimator takes `random_state` (an
+  integer seed or a `numpy.random.Generator`); the same seed gives the same
+  result.
+* **Documentation.** NumPy-style docstrings on every public class and
+  function, including the objective being optimized, and type hints
+  throughout. Use, e.g., `help(ml577.trees.DecisionTreeClassifier)`.
+
+Supporting modules: `preprocessing` (scaling, stratified splitting, K-fold
+indices), `model_selection` (cross-validation that refits the scaler inside
+every fold to avoid leakage, and percentile-bootstrap confidence intervals for
+test metrics), and `datasets` (loaders for the committed data and the
+feature-engineering function `text_llm_table` used by notebooks 01-05).
+
+## Testing and continuous integration
+
+`uv run pytest` runs the suite in `tests/`:
+
+* **Analytically checkable examples:** exact recovery of a known line,
+  two-point hand calculations, hand-computed impurities and split thresholds,
+  PCA on points that lie on a line, K-means and DBSCAN hand examples (core,
+  border and noise points).
+* **Agreement with trusted libraries:** linear regression (with and without a
+  ridge penalty), logistic regression, KNN, decision trees, PCA and DBSCAN are
+  compared with scikit-learn on the same data.
+* **Gradient checks:** logistic-regression gradients and the neural network's
+  backpropagation are compared with finite differences, and the network must
+  solve XOR.
+* **API contract (parametrized over every estimator):** unfitted errors,
+  output shapes, wrong feature counts, NaN / 1-D / length errors, determinism
+  under a fixed seed, string class labels, probabilities, `get_params` /
+  `set_params`.
+* **Data and notebooks:** the committed data files have the documented size
+  and unique keys; every notebook is valid, fully executed, free of error
+  outputs and imports its algorithms from `ml577`, and together the notebooks
+  cover every required algorithm.
+
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on
+every push and pull request: it installs the locked environment from scratch
+with `uv sync --locked`, then runs `ruff check`, `ruff format --check` and
+`pytest`.
+
+## Data: source, license, and rebuild
+
+**Source.** [OpenRouter](https://openrouter.ai) is a marketplace that routes API
+requests to hundreds of LLMs from many providers. The data come from its
+public model catalog (snapshot of 2026-11-23) and its daily usage rankings
+(2025-01-01 to 2026-11-22), which had been collected through the OpenRouter
+API and organized into panels before this project. The benchmark indices are
+Artificial Analysis scores as distributed through the catalog.
+
+**Citation.** *Source: OpenRouter (openrouter.ai/rankings), as of 2026-11-23.
+Licensed under CC BY 4.0.*
+Benchmark indices: *Source: Artificial Analysis (artificialanalysis.ai) via
+OpenRouter (openrouter.ai/rankings).*
+
+**What is committed** (documented column by column in
+[`data/README.md`](data/README.md)):
+
+| File | Rows | Unit |
+|---|---|---|
+| `openrouter_models.csv` | 743 | one catalog model (45 columns: identity, technical attributes, prices, hosting, benchmarks, per-model usage summaries) |
+| `openrouter_market_day.csv` | 689 | one day of market-wide aggregates |
+| `source_inventory.csv` | 14 | one table of the source release (unit, key, time span) |
+| `manifest.json` | – | SHA-256 hashes and row counts of every input and output |
+
+The columns are copied verbatim from the source release; all feature
+engineering happens in `ml577.datasets.text_llm_table` and is explained in
+notebook 00. The model-by-day usage panel is deliberately **not**
+redistributed: only per-model summaries and market-wide daily aggregates are
+included.
+
+**Rebuild.** With a copy of the source release, the data files can be
+regenerated (and compared with `manifest.json`) by
+
+```bash
+uv run python scripts/build_openrouter_dataset.py --source PATH/TO/panels_2026-11-24
+```
+
+## Main findings
+
+* **Prices (01).** Listing features explain less than half of the variation in
+  log output prices (test R^2 at most 0.46). The best model (random forest) has a test RMSE of 0.58 in
+  log10 units, i.e. a typical error of a factor of about 3.8: prices are hard to
+  predict precisely.
+* **Open weights (02).** Open-weight and proprietary models are easy to tell
+  apart (test accuracy 0.88-0.92, AUC up to 0.98), mainly through prices, the
+  number of API parameters and file input.
+* **Adoption (03).** A neural network predicts top-50 membership with about
+  83% accuracy (AUC 0.85), but no better than logistic regression; several
+  strong predictors are partly consequences of adoption.
+* **Benchmarks (04).** Seven Artificial Analysis indices are almost
+  one-dimensional: one component explains 97% of their variance.
+* **Segments (05).** K-means finds three stable segments (premium proprietary,
+  widely hosted open, older and smaller models); DBSCAN shows that the market
+  is one continuous cloud with 47 outliers.
+
+## Known limitations
+
+* **Snapshot features, historical outcomes.** Catalog attributes are measured
+  on 2026-11-23, while usage covers the previous 23 months; some attributes
+  (prices, provider counts) react to popularity, so the analyses describe
+  associations, not causal effects or forecasts.
+* **Survivorship.** Models that left the catalog before the snapshot are not in
+  the cross-section.
+* **Small samples.** 327 paid text models for the supervised tasks and 57
+  models with complete benchmark scores; test sets of about 65 models give wide
+  confidence intervals, which the notebooks report.
+* **Clustered observations.** Many models come from the same developer and
+  share pricing policies, so observations are not independent.
+* **Scale of the implementations.** The library favours clarity over speed
+  (full pairwise distance matrices in KNN and DBSCAN, recursive tree
+  building); it is meant for data sets of up to a few thousand rows.
+
+## License
+
+Code: MIT (see [`LICENSE`](LICENSE)). Data: CC BY 4.0, OpenRouter; see
+[`data/README.md`](data/README.md).
