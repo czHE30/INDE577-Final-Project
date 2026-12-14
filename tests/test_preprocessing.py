@@ -122,3 +122,9 @@ def test_bool_helper_accepts_only_bools():
     for bad in (0, 1, "yes", None, 1.0):
         with pytest.raises(TypeError, match="flag must be True or False"):
             check_bool(bad, "flag")
+
+
+def test_standard_scaler_get_params_is_empty():
+    # StandardScaler has no hyperparameters; get_params must not pick up the
+    # *args of object.__init__.
+    assert StandardScaler().get_params() == {}

@@ -31,7 +31,7 @@ class BaseEstimator:
         return [
             name
             for name, p in signature.parameters.items()
-            if name != "self" and p.kind != p.VAR_KEYWORD
+            if name != "self" and p.kind not in (p.VAR_KEYWORD, p.VAR_POSITIONAL)
         ]
 
     def get_params(self) -> dict[str, Any]:

@@ -24,7 +24,7 @@ __all__ = ["StandardScaler", "train_test_split", "kfold_indices"]
 def kfold_indices(
     n_samples: int, n_splits: int = 5, random_state: SeedLike = None
 ) -> Iterator[tuple[np.ndarray, np.ndarray]]:
-    """Yield ``(train_idx, val_idx)`` pairs for shuffled K-fold cross-validation.
+    """Return ``(train_idx, val_idx)`` pairs for shuffled K-fold cross-validation.
 
     Every sample appears in exactly one validation fold. Use this on the
     training split only, so that model selection never sees the test split.
@@ -38,17 +38,21 @@ def kfold_indices(
     random_state : None, int or numpy.random.Generator, default=None
         Seed for the shuffle.
 
-    Yields
-    ------
-    train_idx, val_idx : numpy.ndarray of int
-        Index arrays for one fold; ``val_idx`` has about
-        ``n_samples / n_splits`` entries and ``train_idx`` holds the rest.
+    Returns
+    -------
+    iterator of (numpy.ndarray, numpy.ndarray)
+        One ``(train_idx, val_idx)`` pair of integer index arrays per fold;
+        ``val_idx`` has about ``n_samples / n_splits`` entries and
+        ``train_idx`` holds the rest.
 
     Raises
     ------
+    TypeError
+        If ``n_samples`` or ``n_splits`` is not an integer.
     ValueError
         If ``n_splits`` is smaller than 2 or larger than ``n_samples``. The
-        check runs when the generator is first advanced.
+        arguments are checked when the function is called, before the first
+        fold is drawn.
     """
     # Validate eagerly (a generator body would only run on the first next()).
     n_samples = check_positive_int(n_samples, "n_samples")

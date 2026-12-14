@@ -348,7 +348,26 @@ def check_real(
 
 
 def check_bool(value: object, name: str) -> bool:
-    """Validate that ``value`` is ``True`` or ``False`` (``numpy.bool_`` allowed)."""
+    """Validate that ``value`` is ``True`` or ``False``.
+
+    Parameters
+    ----------
+    value : object
+        The value to check; Python ``bool`` and ``numpy.bool_`` are accepted.
+    name : str
+        Parameter name used in the error message.
+
+    Returns
+    -------
+    bool
+        ``value`` as a Python ``bool``.
+
+    Raises
+    ------
+    TypeError
+        If ``value`` is not a boolean (for example the string ``"yes"`` or the
+        integer ``1``).
+    """
     if not isinstance(value, (bool, np.bool_)):
         raise TypeError(f"{name} must be True or False; got {value!r}.")
     return bool(value)
