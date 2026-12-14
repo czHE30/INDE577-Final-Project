@@ -88,6 +88,11 @@ INVENTORY = [
 ]  # fmt: skip
 
 
+#: Unix line endings on every platform, so the output bytes (and their SHA-256
+#: hashes in manifest.json) do not depend on the operating system.
+CSV_OPTIONS = {"index": False, "lineterminator": "\n"}
+
+
 def sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -115,12 +120,12 @@ def main() -> None:
         raise SystemExit(f"Source is missing expected columns: {missing}")
     if models["id"].duplicated().any():
         raise SystemExit("model_attributes.id is not unique; refusing to continue.")
-    models[MODEL_COLUMNS].to_csv(DATA / "openrouter_models.csv", index=False)
+    models[MODEL_COLUMNS].to_csv(DATA / "openrouter_models.csv", **CSV_OPTIONS)
 
     market = pd.read_csv(src / "market_day.csv")
     if market["date"].duplicated().any():
         raise SystemExit("market_day.date is not unique; refusing to continue.")
-    market.to_csv(DATA / "openrouter_market_day.csv", index=False)
+    market.to_csv(DATA / "openrouter_market_day.csv", **CSV_OPTIONS)
 
     rows = []
     for table, unit, key, span in INVENTORY:
@@ -139,7 +144,7 @@ def main() -> None:
             }
         )
         manifest["inputs"][path.name] = {"sha256": sha256(path), "rows": len(frame)}
-    pd.DataFrame(rows).to_csv(DATA / "source_inventory.csv", index=False)
+    pd.DataFrame(rows).to_csv(DATA / "source_inventory.csv", **CSV_OPTIONS)
 
     for name in (
         "openrouter_models.csv",
@@ -151,7 +156,9 @@ def main() -> None:
             "sha256": sha256(out),
             "rows": len(pd.read_csv(out)),
         }
-    (DATA / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    (DATA / "manifest.json").write_text(
+        json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
     print(json.dumps(manifest["outputs"], indent=2))
 
 

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -59,3 +62,12 @@ def test_text_table_is_row_wise(models):
 def test_find_data_dir_error_message(tmp_path):
     with pytest.raises(FileNotFoundError, match="build_openrouter_dataset"):
         find_data_dir(tmp_path)
+
+
+def test_data_files_match_the_manifest_hashes():
+    """The committed files are exactly the ones the build script produced."""
+    data = find_data_dir()
+    manifest = json.loads((data / "manifest.json").read_text(encoding="utf-8"))
+    for name, info in manifest["outputs"].items():
+        digest = hashlib.sha256((data / name).read_bytes()).hexdigest()
+        assert digest == info["sha256"], f"{name} differs from manifest.json"

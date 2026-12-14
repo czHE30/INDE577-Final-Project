@@ -179,8 +179,8 @@ feature-engineering function `text_llm_table` used by notebooks 01-05).
   output shapes, wrong feature counts, NaN / 1-D / length errors, determinism
   under a fixed seed, string class labels, probabilities, `get_params` /
   `set_params`.
-* **Data and notebooks:** the committed data files have the documented size
-  and unique keys; every notebook is valid, fully executed, free of error
+* **Data and notebooks:** the committed data files have the documented size,
+  unique keys and the SHA-256 hashes recorded in `data/manifest.json`; every notebook is valid, fully executed, free of error
   outputs and imports its algorithms from `ml577`, and together the notebooks
   cover every required algorithm.
 
