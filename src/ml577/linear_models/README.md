@@ -80,8 +80,9 @@ value keeps the weights finite when the classes are linearly separable),
 * The normal equations and the ridge penalty match scikit-learn.
 * Gradient descent converges to the closed-form solution; divergence is
   reported; collinear features do not crash.
-* The softmax cross-entropy gradient formula used in `fit`,
-  $X^\top(P - Y)/n$, re-derived in the test, matches finite differences;
+* The cross-entropy part of the weight gradient used in `fit`,
+  $X^\top(\hat P - Y)/n$ (without the penalty term and the intercept),
+  re-derived in the test, matches finite differences;
   the logistic-regression probabilities match scikit-learn, its loss
   decreases, and it separates three well-separated blobs.
 * Invalid linear-regression hyperparameters and single-class targets for
