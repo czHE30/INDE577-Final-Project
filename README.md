@@ -156,6 +156,18 @@ Design rules followed throughout:
   function, including the objective being optimized, and type hints
   throughout. Use, e.g., `help(ml577.trees.DecisionTreeClassifier)`.
 
+Every algorithm subpackage has its own guide: the idea, the objective, the
+algorithm step by step, hyperparameters, learned attributes, practical notes
+and what the tests check. See
+[`linear_models`](src/ml577/linear_models/README.md),
+[`neural_networks`](src/ml577/neural_networks/README.md),
+[`neighbors`](src/ml577/neighbors/README.md),
+[`trees`](src/ml577/trees/README.md),
+[`ensembles`](src/ml577/ensembles/README.md),
+[`decomposition`](src/ml577/decomposition/README.md) and
+[`clustering`](src/ml577/clustering/README.md), and the
+[package guide](src/ml577/README.md) for the shared conventions.
+
 Supporting modules: `preprocessing` (scaling, stratified splitting, K-fold
 indices), `model_selection` (cross-validation that refits the scaler inside
 every fold to avoid leakage, and percentile-bootstrap confidence intervals for
