@@ -138,3 +138,23 @@ uv run python scripts/build_openrouter_dataset.py --source PATH/TO/panels_2026-1
 
 The script rewrites the four files and `manifest.json`; the hashes of the
 outputs can be compared with the committed manifest.
+
+### Re-collecting from the OpenRouter API
+
+The source release is not public. To build a comparable data set from
+scratch, query the same endpoints that the release was built from:
+
+| Endpoint | What it returns | Columns it feeds |
+|---|---|---|
+| `GET https://openrouter.ai/api/v1/models` | the public model catalog (one record per model) | identity, dates, context and output limits, modalities, supported parameters, prices |
+| `GET https://openrouter.ai/api/v1/models/{id}/endpoints` | the provider endpoints of one model | provider and endpoint counts, uptime, latency and throughput medians |
+| `/api/v1/datasets/rankings-daily` (Data API) | daily top-50 usage rankings | `usage_*` columns, `openrouter_market_day.csv` |
+| `/api/v1/benchmarks` (Data API) | benchmark scores | `aa_*` and `or_gpqa_diamond_score` |
+
+Check OpenRouter's API documentation for the current request format and
+whether a key is needed; use only the API, since the Terms of Service prohibit
+scraping the website. Keep the attribution lines above, and do not
+redistribute the model-by-day ranking panel. A new collection is a different
+snapshot (prices, providers and rankings change daily), so it will not match
+the committed files or `manifest.json`; the notebooks' numbers refer to the
+committed files.

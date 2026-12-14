@@ -1,5 +1,7 @@
 # ml577: machine learning from first principles, applied to the LLM market
 
+[![CI](https://github.com/czHE30/INDE577-Final-Project/actions/workflows/ci.yml/badge.svg)](https://github.com/czHE30/INDE577-Final-Project/actions/workflows/ci.yml)
+
 `ml577` is a small machine-learning library written from scratch in NumPy,
 together with a set of teaching notebooks that apply every algorithm to one
 real data set: the **OpenRouter catalog of large language models** (prices,
@@ -82,8 +84,8 @@ API key is needed.
 ├── examples/                 applied notebooks 00-05 (executed, with outputs)
 ├── tests/                    pytest suite for the package, the data and the notebooks
 ├── data/                     committed OpenRouter extract and data/README.md
-├── scripts/                  dataset builder and notebook runner
-└── .github/workflows/ci.yml  lint, format and test checks on every push and pull request
+├── scripts/                  dataset builder, notebook runner and output check
+└── .github/workflows/ci.yml  lint, format, tests and notebook execution on every push and pull request
 ```
 
 ## Notebooks and algorithms
@@ -157,8 +159,10 @@ Design rules followed throughout:
   time, and invalid hyperparameters raise `ValueError` or `TypeError` with a
   message that names the problem.
 * **Reproducibility.** Every stochastic estimator takes `random_state` (an
-  integer seed or a `numpy.random.Generator`); the same seed gives the same
-  result.
+  integer seed or a `numpy.random.Generator`). An integer seed gives the same
+  result on every fit. A `Generator` object is used as is and advances with
+  each fit, so refitting with the same object gives a different (but still
+  reproducible) result; pass an integer for identical refits.
 * **Documentation.** NumPy-style docstrings on every public class and
   function, including the objective being optimized, and type hints
   throughout. Use, e.g., `help(ml577.trees.DecisionTreeClassifier)`.
@@ -205,9 +209,24 @@ feature-engineering function `text_llm_table` used by notebooks 01-05).
   cover every required algorithm.
 
 GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on
-every push and pull request: it installs the locked environment from scratch
-with `uv sync --locked`, then runs `ruff check`, `ruff format --check` and
-`pytest`.
+every push and pull request, in two jobs:
+
+1. **lint and test** (Python 3.11 and 3.12): installs the locked environment
+   from scratch with `uv sync --locked`, then runs `ruff check` (package,
+   tests and notebooks), `ruff format --check` and `pytest`.
+2. **execute notebooks**: runs every notebook from top to bottom in a fresh
+   kernel (`scripts/run_notebooks.py`), checks the executed notebooks with
+   `tests/test_notebooks.py`, and checks with
+   `scripts/check_notebook_outputs.py` that every printed result matches the
+   committed notebook, so the numbers quoted in the notebooks and in this
+   README cannot drift from what the code produces.
+
+To reproduce the second job locally:
+
+```bash
+uv run python scripts/run_notebooks.py
+uv run python scripts/check_notebook_outputs.py
+```
 
 ## Data: source, license, and rebuild
 
@@ -250,6 +269,13 @@ regenerated (and compared with `manifest.json`) by
 ```bash
 uv run python scripts/build_openrouter_dataset.py --source PATH/TO/panels_2026-11-24
 ```
+
+The source release itself is not public. Without it, the same kind of data
+can be collected again from the OpenRouter endpoints listed in
+[`data/README.md`](data/README.md#re-collecting-from-the-openrouter-api), but
+the catalog changes every day, so a new collection gives a different snapshot
+and will not reproduce the committed files or their hashes. The committed
+files are therefore the reference for every result in this repository.
 
 ## Main findings
 
