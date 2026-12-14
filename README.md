@@ -78,7 +78,8 @@ API key is needed.
 │   ├── clustering/           KMeans, DBSCAN
 │   ├── datasets/             loaders and feature engineering for the OpenRouter data
 │   ├── preprocessing.py      StandardScaler, train_test_split, kfold_indices
-│   ├── model_selection.py    leakage-safe cross_val_score, bootstrap_ci
+│   ├── model_selection.py    leakage-safe cross_val_score, bootstrap_ci, grouped splits
+│   ├── pipeline.py           Pipeline, make_pipeline (chain a transformer and a model)
 │   ├── base.py               BaseEstimator (get/set_params), score mixins
 │   └── _validation.py        input checks and NotFittedError
 ├── examples/                 applied notebooks 00-05 (executed, with outputs)
@@ -107,7 +108,7 @@ K-means and DBSCAN call a cluster.
 |---|---|---|
 | [`00_dataset_tour`](examples/00_dataset_tour.ipynb) | How is the OpenRouter data set organized? Units, keys, joins, missingness, sample construction, caveats | (data exploration) |
 | [`01_regression_llm_prices`](examples/01_regression_llm_prices.ipynb) | What explains the price of an LLM API? | Linear regression (normal equations and gradient descent), KNN regression, regression tree, random forest, gradient boosting |
-| [`02_classification_open_weights`](examples/02_classification_open_weights.ipynb) | Can a listing reveal whether a model is open-weight? | Logistic regression, KNN classification, classification tree, random forest |
+| [`02_classification_open_weights`](examples/02_classification_open_weights.ipynb) | Can a listing reveal whether a model is open-weight? Does the answer hold for developers never seen in training? | Logistic regression, KNN classification, classification tree, random forest |
 | [`03_neural_network_top50_adoption`](examples/03_neural_network_top50_adoption.ipynb) | Which models reach the daily top 50? | Multilayer perceptron, compared with logistic regression |
 | [`04_pca_benchmarks_and_listings`](examples/04_pca_benchmarks_and_listings.ipynb) | Do benchmarks measure one ability? How redundant are the listing features? | PCA, PCA + KNN |
 | [`05_clustering_market_segments`](examples/05_clustering_market_segments.ipynb) | What market segments exist, and which models are outliers? | K-means, DBSCAN (PCA for display) |
@@ -181,8 +182,11 @@ and what the tests check. See
 
 Supporting modules: `preprocessing` (scaling, stratified splitting, K-fold
 indices), `model_selection` (cross-validation that refits the scaler inside
-every fold to avoid leakage, and percentile-bootstrap confidence intervals for
-test metrics), and `datasets` (loaders for the committed data and the
+every fold to avoid leakage, percentile-bootstrap confidence intervals for
+test metrics, and train/test and K-fold splits that keep each group, here a
+developer, on one side), `pipeline` (`make_pipeline(PCA(k),
+KNeighborsClassifier(15))` fits PCA inside each cross-validation fold, as in
+notebook 04), and `datasets` (loaders for the committed data and the
 feature-engineering function `text_llm_table` used by notebooks 01-05).
 
 ## Testing and continuous integration
@@ -195,14 +199,26 @@ feature-engineering function `text_llm_table` used by notebooks 01-05).
   border and noise points).
 * **Agreement with trusted libraries:** linear regression (with and without a
   ridge penalty), logistic regression, KNN, decision trees, PCA and DBSCAN are
-  compared with scikit-learn on the same data.
+  compared with scikit-learn on the same data. Gradient boosting matches
+  scikit-learn's predictions to 1e-10, the random forests reach accuracy and
+  R^2 within 0.03 of scikit-learn's, a forest with the randomness switched off
+  equals a single tree, and K-means finds the same clusters (adjusted Rand
+  index 1).
 * **Gradient checks:** logistic-regression gradients and the neural network's
   backpropagation are compared with finite differences, and the network must
   solve XOR.
 * **API contract (parametrized over every estimator):** unfitted errors,
   output shapes, wrong feature counts, NaN / 1-D / length errors, determinism
   under a fixed seed, string class labels, probabilities, `get_params` /
-  `set_params`.
+  `set_params`. Invalid hyperparameters and labels (NaN, infinite or missing)
+  raise a clear error, and a fit of linear or logistic regression, a forest or
+  boosting that fails part-way leaves no half-fitted model behind (a previous
+  fit is kept).
+* **Splitting and pipelines:** grouped splits never put a group on both sides;
+  a pipeline gives the same predictions as running its steps by hand.
+* **Documentation:** every public class, method and function must have a
+  NumPy-style docstring with `Parameters` and `Returns` (or `Yields`) sections
+  (`tests/test_docstrings.py`).
 * **Data and notebooks:** the committed data files have the documented size,
   unique keys and the SHA-256 hashes recorded in `data/manifest.json`; every notebook is valid, fully executed, free of error
   outputs and imports its algorithms from `ml577`, and together the notebooks
@@ -285,7 +301,10 @@ files are therefore the reference for every result in this repository.
   predict precisely.
 * **Open weights (02).** Open-weight and proprietary models are easy to tell
   apart (test accuracy 0.88-0.92, AUC up to 0.98), mainly through prices, the
-  number of API parameters and file input.
+  number of API parameters and file input. Part of this comes from sibling
+  models of the same developer in the training set: when whole developers are
+  held out (20 grouped splits), mean accuracy drops to 0.78-0.85, and logistic
+  regression (0.846, AUC 0.905) overtakes the random forest (0.810).
 * **Adoption (03).** A neural network predicts top-50 membership with about
   83% accuracy (AUC 0.85), but no better than logistic regression; several
   strong predictors are partly consequences of adoption. Trained on older
@@ -331,7 +350,10 @@ files are therefore the reference for every result in this repository.
   models with complete benchmark scores; test sets of about 65 models give wide
   confidence intervals, which the notebooks report.
 * **Clustered observations.** Many models come from the same developer and
-  share pricing policies, so observations are not independent.
+  share pricing policies, so observations are not independent. Notebook 02
+  measures the effect by holding out whole developers (section 10); the other
+  notebooks do not hold out developers, so their test scores may be optimistic
+  for models from developers not in the data.
 * **Scale of the implementations.** The library favours clarity over speed
   (full pairwise distance matrices in KNN and DBSCAN, node-by-node tree
   building in Python loops); it is meant for data sets of up to a few thousand rows.
