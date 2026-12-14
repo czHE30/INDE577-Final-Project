@@ -130,3 +130,80 @@ def test_stochastic_boosting_is_reproducible():
 def test_boosting_rejects_bad_hyperparameters(kwargs, match):
     with pytest.raises(ValueError, match=match):
         GradientBoostingRegressor(**kwargs).fit([[0.0], [1.0]], [0.0, 1.0])
+
+
+@pytest.mark.parametrize(
+    "kwargs, error, match",
+    [
+        ({"subsample": "a"}, TypeError, "subsample"),
+        ({"subsample": 0.0}, ValueError, "subsample"),
+        ({"subsample": np.nan}, ValueError, "subsample"),
+        ({"subsample": True}, TypeError, "subsample"),
+        ({"min_samples_leaf": 0}, ValueError, "min_samples_leaf"),
+        ({"max_depth": 2.5}, TypeError, "max_depth"),
+        ({"learning_rate": "a"}, TypeError, "learning_rate"),
+        ({"n_estimators": 1.5}, TypeError, "n_estimators"),
+    ],
+)
+def test_boosting_rejects_bad_hyperparameter_types(kwargs, error, match):
+    with pytest.raises(error, match=match):
+        GradientBoostingRegressor(**kwargs).fit([[0.0], [1.0]], [0.0, 1.0])
+
+
+@pytest.mark.parametrize("Forest", [RandomForestClassifier, RandomForestRegressor])
+@pytest.mark.parametrize(
+    "kwargs, match",
+    [
+        ({"bootstrap": "yes"}, "bootstrap"),
+        ({"bootstrap": 1}, "bootstrap"),
+        ({"oob_score": "no"}, "oob_score"),
+        ({"oob_score": 0}, "oob_score"),
+    ],
+)
+def test_forest_flags_must_be_bool(Forest, kwargs, match):
+    with pytest.raises(TypeError, match=match):
+        Forest(n_estimators=2, **kwargs).fit([[0.0], [1.0]], [0, 1])
+
+
+def test_forest_flags_accept_numpy_bool():
+    X, y = _friedman(60, 11)
+    kw = {"n_estimators": 5, "random_state": 0}
+    a = RandomForestRegressor(bootstrap=np.bool_(True), oob_score=np.bool_(True), **kw)
+    b = RandomForestRegressor(bootstrap=True, oob_score=True, **kw)
+    np.testing.assert_array_equal(a.fit(X, y).predict(X), b.fit(X, y).predict(X))
+    assert a.oob_score_ == b.oob_score_
+
+
+@pytest.mark.parametrize("Forest", [RandomForestClassifier, RandomForestRegressor])
+def test_failed_forest_fit_leaves_no_partial_forest(Forest):
+    X, y = _friedman(40, 12)
+    y = (y > np.median(y)).astype(int)
+    forest = Forest(n_estimators=3, max_depth=0)  # invalid depth, found by the trees
+    with pytest.raises(ValueError, match="max_depth"):
+        forest.fit(X, y)
+    assert not hasattr(forest, "estimators_")
+    forest.set_params(max_depth=2, random_state=0).fit(X, y)
+    pred = forest.predict(X)
+    with pytest.raises(ValueError, match="max_depth"):
+        forest.set_params(n_estimators=7, max_depth=0).fit(X[:, :2], y)
+    assert len(forest.estimators_) == 3
+    assert forest.n_features_in_ == 5
+    np.testing.assert_array_equal(forest.predict(X), pred)
+
+
+def test_forest_refit_without_oob_drops_old_oob_score():
+    X, y = _friedman(60, 13)
+    forest = RandomForestRegressor(n_estimators=5, oob_score=True, random_state=0)
+    assert hasattr(forest.fit(X, y), "oob_score_")
+    assert not hasattr(forest.set_params(oob_score=False).fit(X, y), "oob_score_")
+
+
+def test_failed_boosting_refit_keeps_the_previous_fit():
+    X, y = _friedman(60, 14)
+    gbr = GradientBoostingRegressor(n_estimators=5, random_state=0).fit(X, y)
+    pred = gbr.predict(X)
+    with pytest.raises(ValueError, match="min_samples_leaf"):
+        gbr.set_params(n_estimators=9, min_samples_leaf=0).fit(X[:, :2], y)
+    assert len(gbr.estimators_) == 5
+    assert gbr.n_features_in_ == 5
+    np.testing.assert_array_equal(gbr.predict(X), pred)

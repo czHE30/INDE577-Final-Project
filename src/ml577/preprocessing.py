@@ -12,7 +12,9 @@ from ._validation import (
     check_array,
     check_is_fitted,
     check_n_features,
+    check_positive_int,
     check_random_state,
+    check_real,
 )
 from .base import BaseEstimator
 
@@ -22,7 +24,7 @@ __all__ = ["StandardScaler", "train_test_split", "kfold_indices"]
 def kfold_indices(
     n_samples: int, n_splits: int = 5, random_state: SeedLike = None
 ) -> Iterator[tuple[np.ndarray, np.ndarray]]:
-    """Yield ``(train_idx, val_idx)`` pairs for shuffled K-fold cross-validation.
+    """Return ``(train_idx, val_idx)`` pairs for shuffled K-fold cross-validation.
 
     Every sample appears in exactly one validation fold. Use this on the
     training split only, so that model selection never sees the test split.
@@ -36,15 +38,35 @@ def kfold_indices(
     random_state : None, int or numpy.random.Generator, default=None
         Seed for the shuffle.
 
-    Yields
+    Returns
+    -------
+    iterator of (numpy.ndarray, numpy.ndarray)
+        One ``(train_idx, val_idx)`` pair of integer index arrays per fold;
+        ``val_idx`` has about ``n_samples / n_splits`` entries and
+        ``train_idx`` holds the rest.
+
+    Raises
     ------
-    train_idx, val_idx : numpy.ndarray
-        Integer index arrays.
+    TypeError
+        If ``n_samples`` or ``n_splits`` is not an integer.
+    ValueError
+        If ``n_splits`` is smaller than 2 or larger than ``n_samples``. The
+        arguments are checked when the function is called, before the first
+        fold is drawn.
     """
-    if n_splits < 2 or n_splits > n_samples:
+    # Validate eagerly (a generator body would only run on the first next()).
+    n_samples = check_positive_int(n_samples, "n_samples")
+    n_splits = check_positive_int(n_splits, "n_splits", minimum=2)
+    if n_splits > n_samples:
         raise ValueError(
             f"n_splits must be between 2 and n_samples={n_samples}; got {n_splits}."
         )
+    return _kfold_folds(n_samples, n_splits, random_state)
+
+
+def _kfold_folds(
+    n_samples: int, n_splits: int, random_state: SeedLike
+) -> Iterator[tuple[np.ndarray, np.ndarray]]:
     perm = check_random_state(random_state).permutation(n_samples)
     folds = np.array_split(perm, n_splits)
     for i, val_idx in enumerate(folds):
@@ -70,7 +92,31 @@ class StandardScaler(BaseEstimator):
     """
 
     def fit(self, X: ArrayLike, y: ArrayLike | None = None) -> StandardScaler:
-        """Learn the per-feature mean and standard deviation of ``X``."""
+        """Learn the per-feature mean and standard deviation of ``X``.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Training data.
+        y : ignored
+            Present for API consistency.
+
+        Returns
+        -------
+        self : StandardScaler
+            The fitted scaler.
+
+        Raises
+        ------
+        ValueError
+            If ``X`` is not a finite non-empty 2-D array.
+
+        Notes
+        -----
+        ``scale_`` is the population standard deviation (``ddof=0``, as in
+        ``numpy.std``); features with zero standard deviation get a scale of
+        1 so that they are only centered.
+        """
         X = check_array(X)
         self.mean_ = X.mean(axis=0)
         scale = X.std(axis=0)
@@ -80,25 +126,81 @@ class StandardScaler(BaseEstimator):
         return self
 
     def transform(self, X: ArrayLike) -> np.ndarray:
-        """Standardize ``X`` with the statistics learned in ``fit``."""
+        """Standardize ``X`` with the statistics learned in ``fit``.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Data to transform.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples, n_features)
+            ``(X - mean_) / scale_`` (float64).
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
+        """
         check_is_fitted(self, "mean_")
         X = check_array(X)
         check_n_features(self, X)
         return (X - self.mean_) / self.scale_
 
     def fit_transform(self, X: ArrayLike, y: ArrayLike | None = None) -> np.ndarray:
-        """Fit to ``X`` and return the standardized ``X``."""
+        """Fit to ``X`` and return the standardized ``X``.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Training data.
+        y : ignored
+            Present for API consistency.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples, n_features)
+            The same as ``fit(X).transform(X)``.
+
+        Raises
+        ------
+        ValueError
+            If ``X`` is not a finite non-empty 2-D array.
+        """
         return self.fit(X).transform(X)
 
     def inverse_transform(self, Z: ArrayLike) -> np.ndarray:
-        """Map standardized data back to the original units."""
+        """Map standardized data back to the original units.
+
+        Parameters
+        ----------
+        Z : array-like of shape (n_samples, n_features)
+            Standardized data, for example the output of :meth:`transform`.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples, n_features)
+            ``Z * scale_ + mean_`` (float64).
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``Z`` is not a finite 2-D array, or its number of columns does
+            not broadcast against ``mean_`` (NumPy's broadcasting error).
+        """
         check_is_fitted(self, "mean_")
         Z = check_array(Z, name="Z")
         return Z * self.scale_ + self.mean_
 
 
 def train_test_split(
-    *arrays,
+    *arrays: ArrayLike,
     test_size: float = 0.25,
     random_state: SeedLike = None,
     stratify: ArrayLike | None = None,
@@ -125,7 +227,15 @@ def train_test_split(
     Raises
     ------
     ValueError
-        If no arrays are given, lengths differ, or ``test_size`` is invalid.
+        If no arrays are given, lengths differ, ``test_size`` is not in
+        (0, 1), ``stratify`` has a different length, or the split leaves no
+        training samples.
+
+    Notes
+    -----
+    Without ``stratify`` the test split has ``max(1, round(test_size * n))``
+    rows. With ``stratify`` each class contributes ``round(test_size * n_c)``
+    of its ``n_c`` rows to the test split, and both splits are shuffled.
     """
     if not arrays:
         raise ValueError("At least one array is required.")
@@ -133,8 +243,9 @@ def train_test_split(
     n = arrays[0].shape[0]
     if any(a.shape[0] != n for a in arrays):
         raise ValueError("All arrays must have the same number of samples.")
-    if not 0.0 < float(test_size) < 1.0:
-        raise ValueError(f"test_size must be in (0, 1); got {test_size}.")
+    check_real(
+        test_size, "test_size", low=0, high=1, low_inclusive=False, high_inclusive=False
+    )
     rng = check_random_state(random_state)
 
     if stratify is None:

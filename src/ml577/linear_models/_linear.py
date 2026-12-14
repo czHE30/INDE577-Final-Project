@@ -7,6 +7,7 @@ import numpy as np
 from .._validation import (
     ArrayLike,
     check_array,
+    check_bool,
     check_is_fitted,
     check_n_features,
     check_positive_float,
@@ -104,50 +105,64 @@ class LinearRegression(RegressorMixin, BaseEstimator):
 
         Returns
         -------
-        LinearRegression
+        self : LinearRegression
             The fitted estimator.
+
+        Raises
+        ------
+        ValueError
+            If ``solver`` is not ``"normal"`` or ``"gd"``, a hyperparameter is
+            out of range, or ``X`` and ``y`` are not valid finite arrays with
+            the same number of samples.
+        FloatingPointError
+            If gradient descent (``solver="gd"``) diverges to a non-finite
+            loss.
         """
         if self.solver not in ("normal", "gd"):
             raise ValueError(f"solver must be 'normal' or 'gd'; got {self.solver!r}.")
         alpha = check_positive_float(self.alpha, "alpha", allow_zero=True)
+        tol = check_positive_float(self.tol, "tol", allow_zero=True)
+        fit_intercept = check_bool(self.fit_intercept, "fit_intercept")
+        if self.solver == "gd":
+            lr = check_positive_float(self.learning_rate, "learning_rate")
+            max_iter = check_positive_int(self.max_iter, "max_iter")
         X, y = check_X_y(X, y)
         n, p = X.shape
-        self.n_features_in_ = p
-        self.loss_curve_: list[float] = []
+        loss_curve: list[float] = []
 
+        # Results are kept in local variables and copied to the estimator only
+        # at the end, so a failed fit never leaves a half-updated model.
         if self.solver == "normal":
-            x_mean = X.mean(axis=0) if self.fit_intercept else np.zeros(p)
-            y_mean = y.mean() if self.fit_intercept else 0.0
+            x_mean = X.mean(axis=0) if fit_intercept else np.zeros(p)
+            y_mean = y.mean() if fit_intercept else 0.0
             Xc, yc = X - x_mean, y - y_mean
             A = Xc.T @ Xc + n * alpha * np.eye(p)
             # lstsq handles rank-deficient designs (e.g. collinear features).
             w = np.linalg.lstsq(A, Xc.T @ yc, rcond=None)[0]
-            self.coef_ = w
-            self.intercept_ = float(y_mean - x_mean @ w)
-            self.n_iter_ = 0
-            return self
-
-        lr = check_positive_float(self.learning_rate, "learning_rate")
-        max_iter = check_positive_int(self.max_iter, "max_iter")
-        w, b = np.zeros(p), 0.0
-        previous = self._loss(X, y, w, b)
-        for epoch in range(1, max_iter + 1):  # noqa: B007 (used below)
-            residual = y - X @ w - b
-            grad_w = -2.0 / n * (X.T @ residual) + 2.0 * alpha * w
-            grad_b = -2.0 * residual.mean() if self.fit_intercept else 0.0
-            w -= lr * grad_w
-            b -= lr * grad_b
-            current = self._loss(X, y, w, b)
-            if not np.isfinite(current):
-                raise FloatingPointError(
-                    "Gradient descent diverged; lower learning_rate or "
-                    "standardize the features."
-                )
-            self.loss_curve_.append(current)
-            if abs(previous - current) < self.tol:
-                break
-            previous = current
+            b = y_mean - x_mean @ w
+            epoch = 0
+        else:
+            w, b = np.zeros(p), 0.0
+            previous = self._loss(X, y, w, b)
+            for epoch in range(1, max_iter + 1):  # noqa: B007 (used below)
+                residual = y - X @ w - b
+                grad_w = -2.0 / n * (X.T @ residual) + 2.0 * alpha * w
+                grad_b = -2.0 * residual.mean() if fit_intercept else 0.0
+                w -= lr * grad_w
+                b -= lr * grad_b
+                current = self._loss(X, y, w, b)
+                if not np.isfinite(current):
+                    raise FloatingPointError(
+                        "Gradient descent diverged; lower learning_rate or "
+                        "standardize the features."
+                    )
+                loss_curve.append(current)
+                if abs(previous - current) < tol:
+                    break
+                previous = current
         self.coef_, self.intercept_, self.n_iter_ = w, float(b), epoch
+        self.loss_curve_ = loss_curve
+        self.n_features_in_ = p
         return self
 
     def predict(self, X: ArrayLike) -> np.ndarray:
@@ -156,10 +171,20 @@ class LinearRegression(RegressorMixin, BaseEstimator):
         Parameters
         ----------
         X : array-like of shape (n_samples, n_features)
+            Samples to predict.
 
         Returns
         -------
         numpy.ndarray of shape (n_samples,)
+            Predicted targets (float64).
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
         """
         check_is_fitted(self, "coef_")
         X = check_array(X)
@@ -241,50 +266,131 @@ class LogisticRegression(ClassifierMixin, BaseEstimator):
 
         Returns
         -------
-        LogisticRegression
+        self : LogisticRegression
             The fitted estimator.
+
+        Raises
+        ------
+        ValueError
+            If a hyperparameter is out of range, ``X`` and ``y`` are not valid
+            arrays with the same number of samples, or ``y`` has fewer than
+            two classes.
         """
         lr = check_positive_float(self.learning_rate, "learning_rate")
         alpha = check_positive_float(self.alpha, "alpha", allow_zero=True)
         max_iter = check_positive_int(self.max_iter, "max_iter")
+        tol = check_positive_float(self.tol, "tol", allow_zero=True)
         X, y = check_X_y(X, y, y_numeric=False)
-        self.classes_, y_idx = np.unique(y, return_inverse=True)
-        if self.classes_.size < 2:
+        classes, y_idx = np.unique(y, return_inverse=True)
+        if classes.size < 2:
             raise ValueError("LogisticRegression needs at least two classes in y.")
         n, p = X.shape
-        k = self.classes_.size
-        self.n_features_in_ = p
+        k = classes.size
         Y = np.eye(k)[y_idx]  # one-hot targets
 
+        # Train on local variables; the estimator is only updated on success.
         W, b = np.zeros((p, k)), np.zeros(k)
-        self.loss_curve_: list[float] = []
+        loss_curve: list[float] = []
         previous = np.inf
         for epoch in range(1, max_iter + 1):  # noqa: B007 (used below)
             P = _softmax(X @ W + b)
             loss = -np.mean(np.log(P[np.arange(n), y_idx] + 1e-15))
             loss += 0.5 * alpha * np.sum(W**2)
-            self.loss_curve_.append(float(loss))
+            loss_curve.append(float(loss))
             G = (P - Y) / n  # gradient of the loss w.r.t. the scores
             W -= lr * (X.T @ G + alpha * W)
             b -= lr * G.sum(axis=0)
-            if abs(previous - loss) < self.tol:
+            if abs(previous - loss) < tol:
                 break
             previous = loss
+        self.classes_ = classes
         self.coef_, self.intercept_, self.n_iter_ = W, b, epoch
+        self.loss_curve_ = loss_curve
+        self.n_features_in_ = p
         return self
 
     def decision_function(self, X: ArrayLike) -> np.ndarray:
-        """Return the class scores ``X @ coef_ + intercept_``."""
+        """Return the class scores ``X @ coef_ + intercept_``.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Samples to score.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples, n_classes)
+            Unnormalized scores (logits); column ``k`` belongs to
+            ``classes_[k]``.
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
+        """
         check_is_fitted(self, "coef_")
         X = check_array(X)
         check_n_features(self, X)
         return X @ self.coef_ + self.intercept_
 
     def predict_proba(self, X: ArrayLike) -> np.ndarray:
-        """Return class probabilities of shape (n_samples, n_classes)."""
+        r"""Return class probabilities of shape (n_samples, n_classes).
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Samples to classify.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples, n_classes)
+            Probability of each class (columns ordered as ``classes_``); each
+            row sums to one.
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
+
+        Notes
+        -----
+        The probabilities are the softmax of the scores
+        :math:`z = W^\top x + b` from :meth:`decision_function`:
+
+        .. math:: P(y = k \mid x) = \frac{e^{z_k}}{\sum_j e^{z_j}} .
+
+        The largest score is subtracted from every score before
+        exponentiating, which does not change the result but avoids overflow.
+        """
         return _softmax(self.decision_function(X))
 
     def predict(self, X: ArrayLike) -> np.ndarray:
-        """Return the most probable class label for each row of ``X``."""
+        """Return the most probable class label for each row of ``X``.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Samples to classify.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples,)
+            Predicted labels, taken from ``classes_`` (the class with the
+            largest score; ties go to the first such class).
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
+        """
         scores = self.decision_function(X)  # checks the fitted state first
         return self.classes_[np.argmax(scores, axis=1)]

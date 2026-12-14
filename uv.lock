@@ -839,6 +839,11 @@ dependencies = [
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
 
+[package.optional-dependencies]
+data = [
+    { name = "pandas" },
+]
+
 [package.dev-dependencies]
 dev = [
     { name = "nbformat" },
@@ -859,7 +864,11 @@ notebooks = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "numpy", specifier = ">=1.26" }]
+requires-dist = [
+    { name = "numpy", specifier = ">=1.26" },
+    { name = "pandas", marker = "extra == 'data'", specifier = ">=2.1" },
+]
+provides-extras = ["data"]
 
 [package.metadata.requires-dev]
 dev = [

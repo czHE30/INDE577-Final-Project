@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from ml577 import NotFittedError
 from ml577.neural_networks import MLPClassifier
 from ml577.neural_networks._mlp import _softmax
 
@@ -114,3 +115,85 @@ def test_same_seed_same_network_different_seed_different_network():
 def test_rejects_bad_hyperparameters(kwargs, match):
     with pytest.raises(ValueError, match=match):
         MLPClassifier(**kwargs).fit([[0.0], [1.0]], [0, 1])
+
+
+@pytest.mark.parametrize(
+    "kwargs, error, match",
+    [
+        ({"momentum": "a"}, TypeError, "momentum"),
+        ({"momentum": -0.1}, ValueError, "momentum"),
+        ({"momentum": np.nan}, ValueError, "momentum"),
+        ({"tol": "x"}, TypeError, "tol"),
+        ({"tol": -5.0}, ValueError, "tol"),
+        ({"hidden_layer_sizes": "64"}, TypeError, "hidden_layer_sizes"),
+        ({"hidden_layer_sizes": None}, TypeError, "hidden_layer_sizes"),
+        ({"hidden_layer_sizes": 0}, ValueError, "hidden_layer_sizes"),
+        ({"hidden_layer_sizes": True}, TypeError, "hidden_layer_sizes"),
+        ({"hidden_layer_sizes": (8, 0)}, ValueError, r"hidden_layer_sizes\[1\]"),
+        ({"hidden_layer_sizes": (8, 2.5)}, TypeError, r"hidden_layer_sizes\[1\]"),
+        ({"batch_size": 0}, ValueError, "batch_size"),
+        ({"batch_size": 2.5}, TypeError, "batch_size"),
+        ({"max_epochs": 0}, ValueError, "max_epochs"),
+        ({"n_iter_no_change": 0}, ValueError, "n_iter_no_change"),
+        ({"alpha": -1.0}, ValueError, "alpha"),
+        ({"learning_rate": "fast"}, TypeError, "learning_rate"),
+        ({"activation": ["relu"]}, ValueError, "activation"),
+    ],
+)
+def test_rejects_bad_hyperparameter_types_and_ranges(kwargs, error, match):
+    with pytest.raises(error, match=match):
+        MLPClassifier(**kwargs).fit([[0.0], [1.0]], [0, 1])
+
+
+def test_int_hidden_layer_sizes_means_one_layer():
+    rng = np.random.default_rng(3)
+    X = rng.normal(size=(30, 2))
+    y = (X[:, 0] > 0).astype(int)
+    kw = {"max_epochs": 5, "random_state": 0}
+    a = MLPClassifier(hidden_layer_sizes=5, **kw).fit(X, y)
+    b = MLPClassifier(hidden_layer_sizes=(5,), **kw).fit(X, y)
+    c = MLPClassifier(hidden_layer_sizes=[5], **kw).fit(X, y)
+    assert [W.shape for W in a.coefs_] == [(2, 5), (5, 2)]
+    for other in (b, c):
+        for Wa, Wo in zip(a.coefs_, other.coefs_, strict=True):
+            np.testing.assert_array_equal(Wa, Wo)
+
+
+@pytest.mark.parametrize("bad", [np.nan, None])
+def test_rejects_missing_labels(bad):
+    y = np.array([0, 1, bad, 1], dtype=object if bad is None else float)
+    with pytest.raises(ValueError, match="y contains"):
+        MLPClassifier().fit(np.arange(4.0).reshape(-1, 1), y)
+
+
+def _diverging_settings():
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(40, 3))
+    y = (X[:, 0] > 0).astype(int)
+    kw = {"hidden_layer_sizes": (4,), "max_epochs": 50, "n_iter_no_change": 50}
+    return X, y, kw
+
+
+def test_diverged_fit_does_not_leave_a_fitted_model():
+    X, y, kw = _diverging_settings()
+    model = MLPClassifier(learning_rate=1e6, random_state=0, **kw)
+    with np.errstate(all="ignore"), pytest.raises(FloatingPointError):
+        model.fit(X, y)
+    for attr in ("coefs_", "intercepts_", "classes_", "loss_curve_", "n_iter_"):
+        assert not hasattr(model, attr)
+    with pytest.raises(NotFittedError):
+        model.predict(X)
+
+
+def test_diverged_refit_keeps_the_previous_fit():
+    X, y, kw = _diverging_settings()
+    model = MLPClassifier(learning_rate=0.05, random_state=0, **kw).fit(X, y)
+    coefs = [W.copy() for W in model.coefs_]
+    curve, pred = list(model.loss_curve_), model.predict(X)
+    model.set_params(learning_rate=1e6)
+    with np.errstate(all="ignore"), pytest.raises(FloatingPointError):
+        model.fit(X, y)
+    for W, W_old in zip(model.coefs_, coefs, strict=True):
+        np.testing.assert_array_equal(W, W_old)
+    assert model.loss_curve_ == curve
+    np.testing.assert_array_equal(model.predict(X), pred)

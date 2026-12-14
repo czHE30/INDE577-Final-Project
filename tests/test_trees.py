@@ -126,3 +126,18 @@ def test_export_text_mentions_feature_names():
 def test_rejects_bad_hyperparameters(kwargs, match):
     with pytest.raises(ValueError, match=match):
         DecisionTreeClassifier(**kwargs).fit([[0.0], [1.0]], [0, 1])
+
+
+@pytest.mark.parametrize("Tree", [DecisionTreeClassifier, DecisionTreeRegressor])
+def test_bad_hyperparameters_on_refit_keep_the_previous_tree(Tree):
+    rng = np.random.default_rng(5)
+    X = rng.normal(size=(40, 3))
+    y = (X[:, 0] > 0).astype(int)
+    tree = Tree(max_depth=2).fit(X, y)
+    pred = tree.predict(X)
+    with pytest.raises(ValueError, match="max_features"):
+        tree.set_params(max_features=3).fit(X[:, :2], 1 - y)
+    assert tree.n_features_in_ == 3
+    np.testing.assert_array_equal(tree.predict(X), pred)
+    if hasattr(tree, "classes_"):
+        np.testing.assert_array_equal(tree.classes_, [0, 1])

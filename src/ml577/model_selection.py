@@ -6,7 +6,14 @@ from collections.abc import Callable, Iterator
 
 import numpy as np
 
-from ._validation import ArrayLike, SeedLike, check_positive_int, check_random_state
+from ._validation import (
+    ArrayLike,
+    SeedLike,
+    check_bool,
+    check_positive_int,
+    check_random_state,
+    check_real,
+)
 from .preprocessing import StandardScaler, kfold_indices
 
 __all__ = [
@@ -37,7 +44,9 @@ def cross_val_score(
     make_estimator : callable
         Zero-argument function returning a fresh, unfitted estimator.
     X : array-like of shape (n_samples, n_features)
+        Features (converted to float).
     y : array-like of shape (n_samples,)
+        Targets or class labels.
     score : callable, optional
         Metric ``score(y_true, y_pred) -> float`` computed on each validation
         fold; defaults to the estimator's own ``score`` method (R^2 for
@@ -52,11 +61,19 @@ def cross_val_score(
     Returns
     -------
     numpy.ndarray of shape (n_splits,)
-        One score per fold.
+        One score per fold (float64), in fold order.
+
+    Raises
+    ------
+    TypeError
+        If ``n_splits`` is not an integer.
+    ValueError
+        If ``n_splits`` is smaller than 2 or larger than ``n_samples``.
     """
     X = np.asarray(X, dtype=float)
     y = np.asarray(y)
     check_positive_int(n_splits, "n_splits", minimum=2)
+    standardize = check_bool(standardize, "standardize")
     scores = []
     for train_idx, val_idx in kfold_indices(len(X), n_splits, random_state):
         X_tr, X_val = X[train_idx], X[val_idx]
@@ -103,12 +120,24 @@ def bootstrap_ci(
     -------
     estimate, lower, upper : float
         The metric on the full test set and the interval bounds.
+
+    Raises
+    ------
+    ValueError
+        If ``y_true`` and ``y_pred`` have different lengths, ``level`` is not
+        in (0, 1), or ``n_resamples`` is smaller than 1.
+
+    Notes
+    -----
+    The bounds are the ``(1 - level) / 2`` and ``(1 + level) / 2`` quantiles
+    of the resampled metric values. Resamples on which ``metric`` raises
+    ``ValueError`` (for example AUC on a resample with a single class) are
+    skipped.
     """
     y_true, y_pred = np.asarray(y_true), np.asarray(y_pred)
     if y_true.shape[0] != y_pred.shape[0]:
         raise ValueError("y_true and y_pred must have the same length.")
-    if not 0.0 < level < 1.0:
-        raise ValueError(f"level must be in (0, 1); got {level}.")
+    check_real(level, "level", low=0, high=1, low_inclusive=False, high_inclusive=False)
     n_resamples = check_positive_int(n_resamples, "n_resamples")
     rng = check_random_state(random_state)
     n = y_true.shape[0]
@@ -119,6 +148,12 @@ def bootstrap_ci(
             stats.append(metric(y_true[idx], y_pred[idx]))
         except ValueError:  # e.g. AUC on a resample with a single class
             continue
+    if not stats:
+        raise ValueError(
+            f"metric raised ValueError on all {n_resamples} bootstrap resamples, "
+            "so no interval can be computed (for example, AUC when the test set "
+            "has a single class)."
+        )
     alpha = (1.0 - level) / 2.0
     lower, upper = np.quantile(stats, [alpha, 1.0 - alpha])
     return float(metric(y_true, y_pred)), float(lower), float(upper)

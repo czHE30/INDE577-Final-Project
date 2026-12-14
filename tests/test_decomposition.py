@@ -93,3 +93,14 @@ def test_inverse_transform_checks_width():
     pca = PCA(n_components=2).fit(np.random.default_rng(0).normal(size=(10, 3)))
     with pytest.raises(ValueError, match="components"):
         pca.inverse_transform(np.zeros((2, 3)))
+
+
+def test_bad_n_components_on_refit_keeps_the_previous_fit():
+    rng = np.random.default_rng(4)
+    X = rng.normal(size=(20, 3))
+    pca = PCA(n_components=2).fit(X)
+    mean, Z = pca.mean_.copy(), pca.transform(X)
+    with pytest.raises(ValueError, match="n_components"):
+        pca.set_params(n_components=5).fit(X + 10.0)
+    np.testing.assert_array_equal(pca.mean_, mean)
+    np.testing.assert_array_equal(pca.transform(X), Z)

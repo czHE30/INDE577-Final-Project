@@ -24,6 +24,8 @@ __all__ = [
     "check_random_state",
     "check_positive_int",
     "check_positive_float",
+    "check_real",
+    "check_bool",
 ]
 
 
@@ -46,8 +48,9 @@ def check_array(X: ArrayLike, *, name: str = "X", ensure_2d: bool = True) -> np.
 
     Returns
     -------
-    numpy.ndarray
-        A float64 copy-free view of ``X`` when possible.
+    numpy.ndarray of dtype float64
+        ``X`` as a float64 array (no copy when ``X`` already is one); shape
+        (n_samples, n_features) when ``ensure_2d`` is True.
 
     Raises
     ------
@@ -93,12 +96,19 @@ def check_X_y(
     Returns
     -------
     X : numpy.ndarray of shape (n_samples, n_features)
+        ``X`` as a finite float64 array.
     y : numpy.ndarray of shape (n_samples,)
+        ``y`` as a float64 array if ``y_numeric`` is True, otherwise as given.
+        A column vector of shape (n_samples, 1) is flattened.
 
     Raises
     ------
+    TypeError
+        If ``X`` (or a numeric ``y``) cannot be converted to a numeric array.
     ValueError
-        If shapes are inconsistent or ``y`` is not one-dimensional.
+        If ``X`` is not a finite non-empty 2-D array, ``y`` is not
+        one-dimensional, the numbers of samples differ, or a numeric ``y``
+        contains NaN or infinite values.
     """
     X = check_array(X)
     y_arr = np.asarray(y)
@@ -113,7 +123,26 @@ def check_X_y(
         )
     if y_numeric:
         y_arr = check_array(y_arr, name="y", ensure_2d=False)
+    else:
+        _check_labels(y_arr)
     return X, y_arr
+
+
+def _check_labels(y: np.ndarray) -> None:
+    """Reject missing values (NaN, infinity or None) in a class-label vector."""
+    if y.dtype.kind == "f":
+        if not np.all(np.isfinite(y)):
+            raise ValueError(
+                "y contains NaN or infinite values; class labels must be set."
+            )
+    elif y.dtype.kind == "O":
+        for value in y:
+            if value is None:
+                raise ValueError("y contains None; class labels must be set.")
+            if isinstance(value, (float, np.floating)) and not np.isfinite(value):
+                raise ValueError(
+                    "y contains NaN or infinite values; class labels must be set."
+                )
 
 
 def check_is_fitted(estimator: object, attributes: str | Sequence[str]) -> None:
@@ -142,7 +171,20 @@ def check_is_fitted(estimator: object, attributes: str | Sequence[str]) -> None:
 
 
 def check_n_features(estimator: object, X: np.ndarray) -> None:
-    """Check that ``X`` has the number of columns seen during ``fit``."""
+    """Check that ``X`` has the number of columns seen during ``fit``.
+
+    Parameters
+    ----------
+    estimator : object
+        A fitted estimator with an ``n_features_in_`` attribute.
+    X : numpy.ndarray of shape (n_samples, n_features)
+        Validated two-dimensional input (for example from :func:`check_array`).
+
+    Raises
+    ------
+    ValueError
+        If ``X.shape[1]`` differs from ``estimator.n_features_in_``.
+    """
     if X.shape[1] != estimator.n_features_in_:
         raise ValueError(
             f"X has {X.shape[1]} features, but {type(estimator).__name__} "
@@ -162,6 +204,12 @@ def check_random_state(seed: SeedLike) -> np.random.Generator:
     Returns
     -------
     numpy.random.Generator
+        A new generator for ``None`` or an integer, otherwise ``seed`` itself.
+
+    Raises
+    ------
+    TypeError
+        If ``seed`` is not ``None``, an integer or a ``numpy.random.Generator``.
     """
     if seed is None or isinstance(seed, (int, np.integer)):
         return np.random.default_rng(seed)
@@ -173,7 +221,30 @@ def check_random_state(seed: SeedLike) -> np.random.Generator:
 
 
 def check_positive_int(value: object, name: str, *, minimum: int = 1) -> int:
-    """Validate that ``value`` is an integer greater than or equal to ``minimum``."""
+    """Validate that ``value`` is an integer greater than or equal to ``minimum``.
+
+    Parameters
+    ----------
+    value : object
+        The value to check. Booleans are rejected even though ``bool`` is a
+        subclass of ``int``.
+    name : str
+        Name used in error messages.
+    minimum : int, default=1
+        Smallest allowed value.
+
+    Returns
+    -------
+    int
+        ``value`` as a Python ``int``.
+
+    Raises
+    ------
+    TypeError
+        If ``value`` is not an integer (Python or NumPy), or is a boolean.
+    ValueError
+        If ``value`` is smaller than ``minimum``.
+    """
     if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
         raise TypeError(f"{name} must be an integer; got {value!r}.")
     if value < minimum:
@@ -184,7 +255,32 @@ def check_positive_int(value: object, name: str, *, minimum: int = 1) -> int:
 def check_positive_float(
     value: object, name: str, *, allow_zero: bool = False
 ) -> float:
-    """Validate that ``value`` is a positive (or non-negative) real number."""
+    """Validate that ``value`` is a positive (or non-negative) real number.
+
+    Parameters
+    ----------
+    value : object
+        The value to check. Booleans are rejected.
+    name : str
+        Name used in error messages.
+    allow_zero : bool, default=False
+        If True, zero is accepted (``value >= 0``); otherwise ``value > 0``
+        is required.
+
+    Returns
+    -------
+    float
+        ``value`` as a Python ``float``.
+
+    Raises
+    ------
+    TypeError
+        If ``value`` is not a real number (int, float or NumPy number), or is
+        a boolean.
+    ValueError
+        If ``value`` is NaN, infinite, negative, or zero while ``allow_zero``
+        is False.
+    """
     if isinstance(value, bool) or not isinstance(value, (int, float, np.number)):
         raise TypeError(f"{name} must be a real number; got {value!r}.")
     value = float(value)
@@ -192,3 +288,86 @@ def check_positive_float(
         bound = ">= 0" if allow_zero else "> 0"
         raise ValueError(f"{name} must be finite and {bound}; got {value}.")
     return value
+
+
+def check_real(
+    value: object,
+    name: str,
+    *,
+    low: float | None = None,
+    high: float | None = None,
+    low_inclusive: bool = True,
+    high_inclusive: bool = True,
+) -> float:
+    """Validate that ``value`` is a finite real number inside an interval.
+
+    Parameters
+    ----------
+    value : object
+        The value to check. ``bool`` is rejected even though it is an ``int``.
+    name : str
+        Parameter name used in error messages.
+    low, high : float or None, default=None
+        Interval bounds; ``None`` means unbounded on that side.
+    low_inclusive, high_inclusive : bool, default=True
+        Whether each bound itself is allowed.
+
+    Returns
+    -------
+    float
+
+    Raises
+    ------
+    TypeError
+        If ``value`` is not a real number.
+    ValueError
+        If ``value`` is NaN, infinite, or outside the interval.
+    """
+    if isinstance(value, (bool, np.bool_)) or not isinstance(
+        value, (int, float, np.integer, np.floating)
+    ):
+        raise TypeError(f"{name} must be a real number; got {value!r}.")
+    number = float(value)
+    too_low = low is not None and (number < low if low_inclusive else number <= low)
+    too_high = high is not None and (
+        number > high if high_inclusive else number >= high
+    )
+    if not np.isfinite(number) or too_low or too_high:
+        if low is not None and high is not None:
+            left = "[" if low_inclusive else "("
+            right = "]" if high_inclusive else ")"
+            bound = f"in {left}{low:g}, {high:g}{right}"
+        elif low is not None:
+            bound = f"{'>=' if low_inclusive else '>'} {low:g}"
+        elif high is not None:
+            bound = f"{'<=' if high_inclusive else '<'} {high:g}"
+        else:
+            bound = "finite"
+        raise ValueError(f"{name} must be a real number {bound}; got {value!r}.")
+    return number
+
+
+def check_bool(value: object, name: str) -> bool:
+    """Validate that ``value`` is ``True`` or ``False``.
+
+    Parameters
+    ----------
+    value : object
+        The value to check; Python ``bool`` and ``numpy.bool_`` are accepted.
+    name : str
+        Parameter name used in the error message.
+
+    Returns
+    -------
+    bool
+        ``value`` as a Python ``bool``.
+
+    Raises
+    ------
+    TypeError
+        If ``value`` is not a boolean (for example the string ``"yes"`` or the
+        integer ``1``).
+    """
+    if not isinstance(value, (bool, np.bool_)):
+        raise TypeError(f"{name} must be True or False; got {value!r}.")
+    return bool(value)
