@@ -27,6 +27,7 @@ The project has two goals:
 - [Testing and continuous integration](#testing-and-continuous-integration)
 - [Data: source, license, and rebuild](#data-source-license-and-rebuild)
 - [Main findings](#main-findings)
+- [Ethics, privacy and licensing](#ethics-privacy-and-licensing)
 - [Known limitations](#known-limitations)
 
 ---
@@ -243,6 +244,24 @@ uv run python scripts/build_openrouter_dataset.py --source PATH/TO/panels_2026-1
 * **Segments (05).** K-means finds three stable segments (premium proprietary,
   widely hosted open, older and smaller models); DBSCAN shows that the market
   is one continuous cloud with 47 outliers.
+
+## Ethics, privacy and licensing
+
+* **No personal data.** The units of analysis are AI models and their
+  developers; usage is aggregated token counts per model and day. The
+  committed files contain no end-user, prompt or account information. Some
+  developer names are public handles of individual model publishers; they are
+  used only as published on OpenRouter and analyzed in aggregate.
+* **License and attribution.** OpenRouter data are CC BY 4.0 and cited in every
+  notebook and in `data/README.md`; benchmark indices are attributed to
+  Artificial Analysis. The model-by-day ranking panel is not redistributed,
+  because the daily rankings must not be re-offered as a free competing API.
+* **Representativeness.** The rankings cover only traffic routed through
+  OpenRouter, so "top 50 on OpenRouter" is not the same as "most used LLM"
+  overall.
+* **Responsible interpretation.** The results describe associations in a
+  market snapshot. They are not a quality ranking of vendors or models, and
+  should not be used as one.
 
 ## Known limitations
 

@@ -30,6 +30,9 @@ not be re-offered as a free competing API. This project only needs
 per-model summaries (total tokens, days in the top 50, first and last date) and
 market-wide daily aggregates, which are included.
 
+**Privacy.** The files contain model-level and market-level data only: no
+end-user, prompt or account information.
+
 ## Files
 
 | File | Rows | Unit (primary key) |
