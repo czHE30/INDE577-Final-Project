@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -64,7 +64,7 @@ class Tree:
 
     @property
     def node_count(self) -> int:
-        """Total number of nodes."""
+        """Total number of nodes (internal nodes plus leaves)."""
         return int(self.feature.size)
 
 
@@ -152,7 +152,9 @@ class _BaseDecisionTree(BaseEstimator):
             f"got {mf!r}."
         )
 
-    def _best_split(self, idx: np.ndarray, parent_impurity: float):
+    def _best_split(
+        self, idx: np.ndarray, parent_impurity: float
+    ) -> tuple[float, int, float, np.ndarray, np.ndarray] | None:
         """Search the candidate features for the split with the largest gain.
 
         Returns ``(gain, feature, threshold, left_idx, right_idx)`` or ``None``
@@ -272,10 +274,22 @@ class _BaseDecisionTree(BaseEstimator):
         Parameters
         ----------
         X : array-like of shape (n_samples, n_features)
+            Samples to route through the tree.
 
         Returns
         -------
         numpy.ndarray of shape (n_samples,)
+            Integer node index (into the arrays of ``tree_``) of the leaf
+            reached by each row. A row goes left when
+            ``x[feature] <= threshold``.
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
         """
         check_is_fitted(self, "tree_")
         X = check_array(X)
@@ -292,12 +306,35 @@ class _BaseDecisionTree(BaseEstimator):
         return node
 
     def get_depth(self) -> int:
-        """Return the maximum depth of the fitted tree."""
+        """Return the maximum depth of the fitted tree.
+
+        Returns
+        -------
+        int
+            Depth of the deepest leaf; a tree that is a single leaf has
+            depth 0.
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        """
         check_is_fitted(self, "tree_")
         return int(self.tree_.depth.max())
 
     def get_n_leaves(self) -> int:
-        """Return the number of leaves of the fitted tree."""
+        """Return the number of leaves of the fitted tree.
+
+        Returns
+        -------
+        int
+            Number of nodes with no children.
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        """
         check_is_fitted(self, "tree_")
         return int(np.sum(self.tree_.feature == _LEAF))
 
@@ -316,6 +353,17 @@ class _BaseDecisionTree(BaseEstimator):
         Returns
         -------
         str
+            One line per node, indented by depth. Internal nodes appear twice
+            (``name <= threshold`` and ``name > threshold``); leaves show the
+            majority class (classifier) or the mean target (regressor) and
+            the number of training samples.
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``feature_names`` does not have one name per feature.
         """
         check_is_fitted(self, "tree_")
         t = self.tree_
@@ -427,7 +475,7 @@ class DecisionTreeClassifier(ClassifierMixin, _BaseDecisionTree):
             random_state=random_state,
         )
 
-    def _impurity_fn(self):
+    def _impurity_fn(self) -> Callable[[np.ndarray, np.ndarray], np.ndarray]:
         return _gini if self.criterion == "gini" else _entropy
 
     def _node_value(self, idx: np.ndarray) -> np.ndarray:
@@ -438,7 +486,9 @@ class DecisionTreeClassifier(ClassifierMixin, _BaseDecisionTree):
         counts = np.bincount(self._y[idx], minlength=self.classes_.size)
         return float(self._impurity_fn()(counts[None, :], np.array([idx.size]))[0])
 
-    def _split_impurities(self, idx_sorted: np.ndarray):
+    def _split_impurities(
+        self, idx_sorted: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray]:
         onehot = self._onehot[idx_sorted]
         left = np.cumsum(onehot, axis=0)[:-1]
         right = onehot.sum(axis=0) - left
@@ -453,11 +503,21 @@ class DecisionTreeClassifier(ClassifierMixin, _BaseDecisionTree):
         Parameters
         ----------
         X : array-like of shape (n_samples, n_features)
+            Training features.
         y : array-like of shape (n_samples,)
+            Class labels (any type that ``numpy.unique`` can sort).
 
         Returns
         -------
-        DecisionTreeClassifier
+        self : DecisionTreeClassifier
+            The fitted estimator.
+
+        Raises
+        ------
+        ValueError
+            If a hyperparameter is invalid (unknown ``criterion``,
+            ``max_features`` out of range, non-positive sizes), or ``X`` and
+            ``y`` are not valid arrays with the same number of samples.
         """
         X, y = check_X_y(X, y, y_numeric=False)
         self._validate_params(X.shape[1])
@@ -470,12 +530,52 @@ class DecisionTreeClassifier(ClassifierMixin, _BaseDecisionTree):
         return self
 
     def predict_proba(self, X: ArrayLike) -> np.ndarray:
-        """Return the class proportions of the leaf reached by each row."""
+        """Return the class proportions of the leaf reached by each row.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Samples to classify.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples, n_classes)
+            For each row, the fraction of the leaf's training samples in each
+            class (columns ordered as ``classes_``); each row sums to one.
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
+        """
         leaves = self.apply(X)  # validates X and the fitted state first
         return self.tree_.value[leaves]
 
     def predict(self, X: ArrayLike) -> np.ndarray:
-        """Return the majority class of the leaf reached by each row."""
+        """Return the majority class of the leaf reached by each row.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Samples to classify.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples,)
+            Labels from ``classes_``; ties go to the class that comes first
+            in ``classes_``.
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
+        """
         scores = self.predict_proba(X)  # checks the fitted state first
         return self.classes_[np.argmax(scores, axis=1)]
 
@@ -531,7 +631,9 @@ class DecisionTreeRegressor(RegressorMixin, _BaseDecisionTree):
     def _node_impurity(self, idx: np.ndarray) -> float:
         return float(self._y[idx].var())
 
-    def _split_impurities(self, idx_sorted: np.ndarray):
+    def _split_impurities(
+        self, idx_sorted: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray]:
         y = self._y[idx_sorted]
         n = y.size
         n_left = np.arange(1, n)
@@ -550,11 +652,21 @@ class DecisionTreeRegressor(RegressorMixin, _BaseDecisionTree):
         Parameters
         ----------
         X : array-like of shape (n_samples, n_features)
+            Training features.
         y : array-like of shape (n_samples,)
+            Real-valued targets.
 
         Returns
         -------
-        DecisionTreeRegressor
+        self : DecisionTreeRegressor
+            The fitted estimator.
+
+        Raises
+        ------
+        ValueError
+            If a hyperparameter is invalid (unknown ``criterion``,
+            ``max_features`` out of range, non-positive sizes), or ``X`` and
+            ``y`` are not valid arrays with the same number of samples.
         """
         X, y = check_X_y(X, y)
         self._validate_params(X.shape[1])
@@ -566,6 +678,25 @@ class DecisionTreeRegressor(RegressorMixin, _BaseDecisionTree):
         return self
 
     def predict(self, X: ArrayLike) -> np.ndarray:
-        """Return the mean target of the leaf reached by each row."""
+        """Return the mean target of the leaf reached by each row.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Samples to predict.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples,)
+            Mean training target of the leaf each row falls into (float64).
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
+        """
         leaves = self.apply(X)  # validates X and the fitted state first
         return self.tree_.value[leaves]

@@ -89,11 +89,22 @@ class GradientBoostingRegressor(RegressorMixin, BaseEstimator):
         Parameters
         ----------
         X : array-like of shape (n_samples, n_features)
+            Training features.
         y : array-like of shape (n_samples,)
+            Real-valued targets.
 
         Returns
         -------
-        GradientBoostingRegressor
+        self : GradientBoostingRegressor
+            The fitted estimator.
+
+        Raises
+        ------
+        ValueError
+            If ``n_estimators``, ``learning_rate`` or ``max_depth`` is not
+            positive, ``subsample`` is outside (0, 1], ``min_samples_leaf`` is
+            invalid, or ``X`` and ``y`` are not valid arrays with the same
+            number of samples.
         """
         n_stages = check_positive_int(self.n_estimators, "n_estimators")
         nu = check_positive_float(self.learning_rate, "learning_rate")
@@ -134,10 +145,26 @@ class GradientBoostingRegressor(RegressorMixin, BaseEstimator):
         Parameters
         ----------
         X : array-like of shape (n_samples, n_features)
+            Samples to predict.
 
         Yields
         ------
         numpy.ndarray of shape (n_samples,)
+            Prediction :math:`F_m(X)` after stage ``m = 1, ..., n_estimators``
+            (a new array at each stage). The last one equals ``predict(X)``.
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
+
+        Notes
+        -----
+        The checks run when the generator is first advanced, not when the
+        method is called.
         """
         check_is_fitted(self, "estimators_")
         X = check_array(X)
@@ -148,7 +175,33 @@ class GradientBoostingRegressor(RegressorMixin, BaseEstimator):
             yield F
 
     def predict(self, X: ArrayLike) -> np.ndarray:
-        """Return ``F_0 + nu * sum_m h_m(X)``."""
+        r"""Return ``F_0 + nu * sum_m h_m(X)``.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Samples to predict.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples,)
+            Boosted predictions (float64).
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
+
+        Notes
+        -----
+        :math:`F_M(x) = F_0 + \nu \sum_{m=1}^{M} h_m(x)`, where
+        :math:`F_0` is ``init_`` (the training mean), :math:`\nu` is
+        ``learning_rate`` and :math:`h_m` are the fitted trees in
+        ``estimators_``.
+        """
         check_is_fitted(self, "estimators_")
         X = check_array(X)
         check_n_features(self, X)

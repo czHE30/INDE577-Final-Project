@@ -123,7 +123,7 @@ class _BaseForest(BaseEstimator):
         elif hasattr(self, "oob_score_"):
             del self.oob_score_  # left over from an earlier fit with oob_score=True
 
-    def _check_X(self, X) -> np.ndarray:
+    def _check_X(self, X: ArrayLike) -> np.ndarray:
         check_is_fitted(self, "estimators_")
         X = check_array(X)
         check_n_features(self, X)
@@ -153,11 +153,22 @@ class RandomForestClassifier(ClassifierMixin, _BaseForest):
         Parameters
         ----------
         X : array-like of shape (n_samples, n_features)
+            Training features.
         y : array-like of shape (n_samples,)
+            Class labels (any type that ``numpy.unique`` can sort).
 
         Returns
         -------
-        RandomForestClassifier
+        self : RandomForestClassifier
+            The fitted estimator.
+
+        Raises
+        ------
+        ValueError
+            If ``n_estimators`` is not a positive integer, ``oob_score=True``
+            is combined with ``bootstrap=False``, a tree hyperparameter is
+            invalid, or ``X`` and ``y`` are not valid arrays with the same
+            number of samples.
         """
         n_trees, bootstrap, oob_score = self._validate_params()
         X, y = check_X_y(X, y, y_numeric=False)
@@ -180,7 +191,33 @@ class RandomForestClassifier(ClassifierMixin, _BaseForest):
         return self
 
     def predict_proba(self, X: ArrayLike) -> np.ndarray:
-        """Return the mean class probabilities over trees, shape (n, n_classes)."""
+        r"""Return the mean class probabilities over trees, shape (n, n_classes).
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Samples to classify.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples, n_classes)
+            Average of the trees' leaf class proportions (columns ordered as
+            ``classes_``); each row sums to one.
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
+
+        Notes
+        -----
+        :math:`P(y = c \mid x) = \frac{1}{B}\sum_{b=1}^{B} P_b(y = c \mid x)`,
+        where :math:`P_b` is tree :math:`b`'s predicted probability. A tree
+        whose bootstrap sample missed a class contributes zero for that class.
+        """
         X = self._check_X(X)
         proba = np.zeros((X.shape[0], self.classes_.size))
         for tree in self.estimators_:
@@ -189,7 +226,27 @@ class RandomForestClassifier(ClassifierMixin, _BaseForest):
         return proba / len(self.estimators_)
 
     def predict(self, X: ArrayLike) -> np.ndarray:
-        """Return the class with the highest mean probability."""
+        """Return the class with the highest mean probability.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Samples to classify.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples,)
+            Labels from ``classes_`` (soft voting; ties go to the class that
+            comes first in ``classes_``).
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
+        """
         scores = self.predict_proba(X)  # checks the fitted state first
         return self.classes_[np.argmax(scores, axis=1)]
 
@@ -234,11 +291,22 @@ class RandomForestRegressor(RegressorMixin, _BaseForest):
         Parameters
         ----------
         X : array-like of shape (n_samples, n_features)
+            Training features.
         y : array-like of shape (n_samples,)
+            Real-valued targets.
 
         Returns
         -------
-        RandomForestRegressor
+        self : RandomForestRegressor
+            The fitted estimator.
+
+        Raises
+        ------
+        ValueError
+            If ``n_estimators`` is not a positive integer, ``oob_score=True``
+            is combined with ``bootstrap=False``, a tree hyperparameter is
+            invalid, or ``X`` and ``y`` are not valid arrays with the same
+            number of samples.
         """
         n_trees, bootstrap, oob_score = self._validate_params()
         X, y = check_X_y(X, y)
@@ -261,6 +329,25 @@ class RandomForestRegressor(RegressorMixin, _BaseForest):
         return self
 
     def predict(self, X: ArrayLike) -> np.ndarray:
-        """Return the mean tree prediction for each row of ``X``."""
+        r"""Return the mean tree prediction for each row of ``X``.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Samples to predict.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples,)
+            :math:`\hat y(x) = \frac{1}{B}\sum_b T_b(x)` (float64).
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
+        """
         X = self._check_X(X)
         return np.mean([tree.predict(X) for tree in self.estimators_], axis=0)
