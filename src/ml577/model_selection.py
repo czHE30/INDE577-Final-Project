@@ -131,8 +131,9 @@ def bootstrap_ci(
     -----
     The bounds are the ``(1 - level) / 2`` and ``(1 + level) / 2`` quantiles
     of the resampled metric values. Resamples on which ``metric`` raises
-    ``ValueError`` (for example AUC on a resample with a single class) are
-    skipped.
+    ``ValueError`` or returns a non-finite value (for example AUC on a
+    resample with a single class, which recent scikit-learn versions report
+    as NaN with a warning) are skipped.
     """
     y_true, y_pred = np.asarray(y_true), np.asarray(y_pred)
     if y_true.shape[0] != y_pred.shape[0]:
@@ -145,12 +146,15 @@ def bootstrap_ci(
     for _ in range(n_resamples):
         idx = rng.integers(0, n, size=n)
         try:
-            stats.append(metric(y_true[idx], y_pred[idx]))
+            value = float(metric(y_true[idx], y_pred[idx]))
         except ValueError:  # e.g. AUC on a resample with a single class
             continue
+        if np.isfinite(value):  # some metrics return NaN instead of raising
+            stats.append(value)
     if not stats:
         raise ValueError(
-            f"metric raised ValueError on all {n_resamples} bootstrap resamples, "
+            f"metric failed on all {n_resamples} bootstrap resamples (it raised "
+            "ValueError or returned NaN/inf), "
             "so no interval can be computed (for example, AUC when the test set "
             "has a single class)."
         )

@@ -78,6 +78,28 @@ def test_bootstrap_ci_reports_when_every_resample_fails():
         bootstrap_ci([0, 1, 1], [0, 1, 0], always_fails, n_resamples=50, random_state=0)
 
 
+def test_bootstrap_ci_skips_resamples_where_the_metric_returns_nan():
+    # Mimics a metric that returns NaN (with no exception) when a resample
+    # has a single class, as roc_auc_score does in recent scikit-learn.
+    def nan_on_one_class(a, b):
+        if np.unique(a).size < 2:
+            return float("nan")
+        return float(np.mean(a == b))
+
+    y = np.array([0, 1] * 3)
+    pred = np.array([0, 1, 1, 1, 0, 0])
+    est, lo, hi = bootstrap_ci(
+        y, pred, nan_on_one_class, n_resamples=500, random_state=0
+    )
+    assert np.isfinite([lo, hi]).all()
+    assert lo <= est <= hi
+
+    with pytest.raises(ValueError, match="all 20 bootstrap resamples"):
+        bootstrap_ci(
+            [1, 1, 1], [1, 0, 1], nan_on_one_class, n_resamples=20, random_state=0
+        )
+
+
 @pytest.mark.parametrize("level, error", [("a", TypeError), (0.0, ValueError)])
 def test_bootstrap_ci_rejects_bad_level(level, error):
     with pytest.raises(error, match="level"):
