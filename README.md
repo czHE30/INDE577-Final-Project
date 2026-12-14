@@ -260,7 +260,10 @@ uv run python scripts/build_openrouter_dataset.py --source PATH/TO/panels_2026-1
   number of API parameters and file input.
 * **Adoption (03).** A neural network predicts top-50 membership with about
   83% accuracy (AUC 0.85), but no better than logistic regression; several
-  strong predictors are partly consequences of adoption.
+  strong predictors are partly consequences of adoption. Trained on older
+  models and tested on the 67 newest, both models still rank well (AUC
+  0.89-0.91) but over-predict adoption, and without provider counts and model
+  age the AUC drops to about 0.75-0.80.
 * **Benchmarks (04).** Seven Artificial Analysis indices are almost
   one-dimensional: one component explains 97% of their variance.
 * **Segments (05).** K-means finds three stable segments (premium proprietary,
