@@ -104,8 +104,18 @@ class LinearRegression(RegressorMixin, BaseEstimator):
 
         Returns
         -------
-        LinearRegression
+        self : LinearRegression
             The fitted estimator.
+
+        Raises
+        ------
+        ValueError
+            If ``solver`` is not ``"normal"`` or ``"gd"``, a hyperparameter is
+            out of range, or ``X`` and ``y`` are not valid finite arrays with
+            the same number of samples.
+        FloatingPointError
+            If gradient descent (``solver="gd"``) diverges to a non-finite
+            loss.
         """
         if self.solver not in ("normal", "gd"):
             raise ValueError(f"solver must be 'normal' or 'gd'; got {self.solver!r}.")
@@ -156,10 +166,20 @@ class LinearRegression(RegressorMixin, BaseEstimator):
         Parameters
         ----------
         X : array-like of shape (n_samples, n_features)
+            Samples to predict.
 
         Returns
         -------
         numpy.ndarray of shape (n_samples,)
+            Predicted targets (float64).
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
         """
         check_is_fitted(self, "coef_")
         X = check_array(X)
@@ -241,8 +261,15 @@ class LogisticRegression(ClassifierMixin, BaseEstimator):
 
         Returns
         -------
-        LogisticRegression
+        self : LogisticRegression
             The fitted estimator.
+
+        Raises
+        ------
+        ValueError
+            If a hyperparameter is out of range, ``X`` and ``y`` are not valid
+            arrays with the same number of samples, or ``y`` has fewer than
+            two classes.
         """
         lr = check_positive_float(self.learning_rate, "learning_rate")
         alpha = check_positive_float(self.alpha, "alpha", allow_zero=True)
@@ -274,17 +301,87 @@ class LogisticRegression(ClassifierMixin, BaseEstimator):
         return self
 
     def decision_function(self, X: ArrayLike) -> np.ndarray:
-        """Return the class scores ``X @ coef_ + intercept_``."""
+        """Return the class scores ``X @ coef_ + intercept_``.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Samples to score.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples, n_classes)
+            Unnormalized scores (logits); column ``k`` belongs to
+            ``classes_[k]``.
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
+        """
         check_is_fitted(self, "coef_")
         X = check_array(X)
         check_n_features(self, X)
         return X @ self.coef_ + self.intercept_
 
     def predict_proba(self, X: ArrayLike) -> np.ndarray:
-        """Return class probabilities of shape (n_samples, n_classes)."""
+        r"""Return class probabilities of shape (n_samples, n_classes).
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Samples to classify.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples, n_classes)
+            Probability of each class (columns ordered as ``classes_``); each
+            row sums to one.
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
+
+        Notes
+        -----
+        The probabilities are the softmax of the scores
+        :math:`z = W^\top x + b` from :meth:`decision_function`:
+
+        .. math:: P(y = k \mid x) = \frac{e^{z_k}}{\sum_j e^{z_j}} .
+
+        The largest score is subtracted from every score before
+        exponentiating, which does not change the result but avoids overflow.
+        """
         return _softmax(self.decision_function(X))
 
     def predict(self, X: ArrayLike) -> np.ndarray:
-        """Return the most probable class label for each row of ``X``."""
+        """Return the most probable class label for each row of ``X``.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Samples to classify.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples,)
+            Predicted labels, taken from ``classes_`` (the class with the
+            largest score; ties go to the first such class).
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
+        """
         scores = self.decision_function(X)  # checks the fitted state first
         return self.classes_[np.argmax(scores, axis=1)]

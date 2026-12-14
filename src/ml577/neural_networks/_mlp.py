@@ -193,8 +193,18 @@ class MLPClassifier(ClassifierMixin, BaseEstimator):
 
         Returns
         -------
-        MLPClassifier
+        self : MLPClassifier
             The fitted estimator.
+
+        Raises
+        ------
+        ValueError
+            If a hyperparameter is invalid (unknown ``activation``, empty
+            ``hidden_layer_sizes``, non-positive sizes or rates, ``momentum``
+            outside [0, 1)), ``X`` and ``y`` are not valid arrays with the same
+            number of samples, or ``y`` has fewer than two classes.
+        FloatingPointError
+            If the training loss becomes non-finite (divergence).
         """
         self._validate_params()
         X, y = check_X_y(X, y, y_numeric=False)
@@ -255,13 +265,60 @@ class MLPClassifier(ClassifierMixin, BaseEstimator):
         return self
 
     def predict_proba(self, X: ArrayLike) -> np.ndarray:
-        """Return class probabilities of shape (n_samples, n_classes)."""
+        r"""Return class probabilities of shape (n_samples, n_classes).
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Samples to classify.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples, n_classes)
+            Output of the softmax layer (columns ordered as ``classes_``);
+            each row sums to one.
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
+
+        Notes
+        -----
+        A forward pass through the network: each hidden layer computes
+        :math:`a^{(\ell)} = \sigma(a^{(\ell-1)} W^{(\ell)} + b^{(\ell)})`
+        starting from :math:`a^{(0)} = X`, and the output layer returns
+        :math:`\operatorname{softmax}(a^{(L-1)} W^{(L)} + b^{(L)})`.
+        """
         check_is_fitted(self, "coefs_")
         X = check_array(X)
         check_n_features(self, X)
         return self._forward(X)[1][-1]
 
     def predict(self, X: ArrayLike) -> np.ndarray:
-        """Return the most probable class label for each row of ``X``."""
+        """Return the most probable class label for each row of ``X``.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Samples to classify.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples,)
+            Labels from ``classes_`` with the largest predicted probability
+            (ties go to the first such class).
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
+        """
         scores = self.predict_proba(X)  # checks the fitted state first
         return self.classes_[np.argmax(scores, axis=1)]

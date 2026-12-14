@@ -13,6 +13,7 @@ Every estimator in :mod:`ml577` follows the same contract:
 from __future__ import annotations
 
 import inspect
+from typing import Any, Self
 
 import numpy as np
 
@@ -33,23 +34,41 @@ class BaseEstimator:
             if name != "self" and p.kind != p.VAR_KEYWORD
         ]
 
-    def get_params(self) -> dict:
+    def get_params(self) -> dict[str, Any]:
         """Return the estimator's hyperparameters as a dictionary.
+
+        The names are the arguments of ``__init__``; the values are read from
+        the attributes of the same name, so they reflect any later
+        :meth:`set_params` call.
 
         Returns
         -------
-        dict
-            Mapping from hyperparameter name to value.
+        dict of str to object
+            Mapping from hyperparameter name to its current value.
         """
         return {name: getattr(self, name) for name in self._param_names()}
 
-    def set_params(self, **params) -> BaseEstimator:
+    def set_params(self, **params: Any) -> Self:
         """Set hyperparameters and return ``self``.
+
+        Values are stored unchanged; they are validated the next time
+        ``fit`` is called. Fitted attributes are not reset.
+
+        Parameters
+        ----------
+        **params
+            Hyperparameter names (arguments of ``__init__``) and new values.
+
+        Returns
+        -------
+        self : BaseEstimator
+            The same estimator, with the new values set.
 
         Raises
         ------
         ValueError
-            If a name is not a hyperparameter of this estimator.
+            If a name is not a hyperparameter of this estimator. Names before
+            the invalid one have already been set when the error is raised.
         """
         valid = set(self._param_names())
         for key, value in params.items():
@@ -70,9 +89,34 @@ class RegressorMixin:
     """Add an R^2 ``score`` method to regressors."""
 
     def score(self, X: ArrayLike, y: ArrayLike) -> float:
-        """Return the coefficient of determination R^2 on ``(X, y)``.
+        r"""Return the coefficient of determination R^2 on ``(X, y)``.
 
-        R^2 = 1 - sum((y - y_hat)^2) / sum((y - mean(y))^2).
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Test features, passed to ``predict``.
+        y : array-like of shape (n_samples,)
+            True targets.
+
+        Returns
+        -------
+        float
+            R^2 of ``predict(X)`` against ``y``; 1.0 is a perfect fit and
+            0.0 matches always predicting the mean of ``y``.
+
+        Raises
+        ------
+        NotFittedError
+            If the estimator has not been fitted (raised by ``predict``).
+
+        Notes
+        -----
+        .. math::
+
+            R^2 = 1 - \frac{\sum_i (y_i - \hat y_i)^2}{\sum_i (y_i - \bar y)^2}.
+
+        If ``y`` is constant (zero total sum of squares) the score is
+        defined as 0.0.
         """
         y = np.asarray(y, dtype=float)
         y_hat = self.predict(X)
@@ -85,5 +129,24 @@ class ClassifierMixin:
     """Add an accuracy ``score`` method to classifiers."""
 
     def score(self, X: ArrayLike, y: ArrayLike) -> float:
-        """Return the mean accuracy of ``predict(X)`` against ``y``."""
+        """Return the mean accuracy of ``predict(X)`` against ``y``.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Test features, passed to ``predict``.
+        y : array-like of shape (n_samples,)
+            True class labels.
+
+        Returns
+        -------
+        float
+            Fraction of rows where the predicted label equals ``y``, in
+            [0, 1].
+
+        Raises
+        ------
+        NotFittedError
+            If the estimator has not been fitted (raised by ``predict``).
+        """
         return float(np.mean(self.predict(X) == np.asarray(y)))

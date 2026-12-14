@@ -62,7 +62,9 @@ def find_data_dir(start: str | Path | None = None) -> Path:
 
     Returns
     -------
-    Path
+    pathlib.Path
+        The first ``data`` folder, from ``start`` upwards, that contains
+        ``openrouter_models.csv``.
 
     Raises
     ------
@@ -93,6 +95,14 @@ def load_openrouter_models(data_dir: str | Path | None = None) -> pd.DataFrame:
     -------
     pandas.DataFrame
         Columns as documented in ``data/README.md``. ``id`` is the primary key.
+
+    Raises
+    ------
+    FileNotFoundError
+        If ``data_dir`` is omitted and no data folder is found, or the CSV
+        file does not exist.
+    ValueError
+        If the ``id`` column has duplicate values.
     """
     import pandas as pd
 
@@ -104,7 +114,28 @@ def load_openrouter_models(data_dir: str | Path | None = None) -> pd.DataFrame:
 
 
 def load_openrouter_market_day(data_dir: str | Path | None = None) -> pd.DataFrame:
-    """Load the market-wide daily aggregates (one row per day, 689 rows)."""
+    """Load the market-wide daily aggregates (one row per day, 689 rows).
+
+    Parameters
+    ----------
+    data_dir : str or Path, optional
+        Folder containing ``openrouter_market_day.csv``; found automatically
+        (via :func:`find_data_dir`) if omitted.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Columns as documented in ``data/README.md``; ``date`` is parsed as a
+        datetime and is the primary key.
+
+    Raises
+    ------
+    FileNotFoundError
+        If ``data_dir`` is omitted and no data folder is found, or the CSV
+        file does not exist.
+    ValueError
+        If the ``date`` column has duplicate values.
+    """
     import pandas as pd
 
     folder = Path(data_dir) if data_dir is not None else find_data_dir()
@@ -114,7 +145,7 @@ def load_openrouter_market_day(data_dir: str | Path | None = None) -> pd.DataFra
     return df
 
 
-def _modalities(value) -> list[str]:
+def _modalities(value: object) -> list[str]:
     if not isinstance(value, str):
         return []
     return [str(v) for v in json.loads(value)]

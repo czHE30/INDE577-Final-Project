@@ -9,6 +9,11 @@ dependencies = [
     "numpy>=1.26",
 ]
 
+[project.optional-dependencies]
+# The estimators need only NumPy; the data loaders in ml577.datasets also need
+# pandas. Install with `pip install ".[data]"` when using the package alone.
+data = ["pandas>=2.1"]
+
 [dependency-groups]
 dev = [
     "pytest>=8.0",

@@ -25,13 +25,23 @@ def pairwise_distances(A: np.ndarray, B: np.ndarray, p: float = 2) -> np.ndarray
     Parameters
     ----------
     A : numpy.ndarray of shape (n_a, n_features)
+        First set of points.
     B : numpy.ndarray of shape (n_b, n_features)
+        Second set of points.
     p : float, default=2
         ``p=2`` is Euclidean distance, ``p=1`` is Manhattan distance.
 
     Returns
     -------
     numpy.ndarray of shape (n_a, n_b)
+        Entry ``[i, j]`` is the distance between ``A[i]`` and ``B[j]``.
+
+    Notes
+    -----
+    For ``p=2`` the squared distances are computed as
+    :math:`\lVert a\rVert^2 + \lVert b\rVert^2 - 2 a^\top b` (one matrix
+    product instead of a 3-D difference array) and clipped at zero before the
+    square root to remove negative round-off. No input validation is done.
     """
     if p == 2:
         # ||a - b||^2 = ||a||^2 + ||b||^2 - 2 a.b, clipped at 0 for round-off.
@@ -46,7 +56,9 @@ def pairwise_distances(A: np.ndarray, B: np.ndarray, p: float = 2) -> np.ndarray
 
 
 class _KNeighborsBase(BaseEstimator):
-    def __init__(self, n_neighbors: int = 5, weights: str = "uniform", p: float = 2):
+    def __init__(
+        self, n_neighbors: int = 5, weights: str = "uniform", p: float = 2
+    ) -> None:
         self.n_neighbors = n_neighbors
         self.weights = weights
         self.p = p
@@ -72,13 +84,23 @@ class _KNeighborsBase(BaseEstimator):
         Parameters
         ----------
         X : array-like of shape (n_queries, n_features)
+            Query points.
 
         Returns
         -------
         distances : numpy.ndarray of shape (n_queries, n_neighbors)
-            Sorted ascending.
+            Minkowski distances to the neighbors, sorted ascending.
         indices : numpy.ndarray of shape (n_queries, n_neighbors)
-            Row indices into the training data.
+            Row indices into the training data. Ties in distance are broken
+            by training-row order (stable sort).
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
         """
         check_is_fitted(self, "X_train_")
         X = check_array(X)
@@ -142,11 +164,22 @@ class KNeighborsClassifier(ClassifierMixin, _KNeighborsBase):
         Parameters
         ----------
         X : array-like of shape (n_samples, n_features)
+            Training features.
         y : array-like of shape (n_samples,)
+            Class labels (any type that ``numpy.unique`` can sort).
 
         Returns
         -------
-        KNeighborsClassifier
+        self : KNeighborsClassifier
+            The fitted estimator.
+
+        Raises
+        ------
+        ValueError
+            If ``n_neighbors`` exceeds the number of samples or is not
+            positive, ``weights`` is not ``"uniform"`` or ``"distance"``,
+            ``p`` is not a number >= 1, or ``X`` and ``y`` are not valid
+            arrays with the same number of samples.
         """
         X, y = check_X_y(X, y, y_numeric=False)
         self._validate_params(X.shape[0])
@@ -156,7 +189,42 @@ class KNeighborsClassifier(ClassifierMixin, _KNeighborsBase):
         return self
 
     def predict_proba(self, X: ArrayLike) -> np.ndarray:
-        """Return the weighted vote share of each class, shape (n, n_classes)."""
+        r"""Return the weighted vote share of each class, shape (n, n_classes).
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Query points.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples, n_classes)
+            Vote share of each class (columns ordered as ``classes_``); each
+            row sums to one.
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
+
+        Notes
+        -----
+        For a query :math:`x` with neighbors :math:`N_k(x)` and weights
+        :math:`w_i`,
+
+        .. math::
+
+            P(y = c \mid x) = \frac{\sum_{i \in N_k(x)} w_i \,1[y_i = c]}
+                                    {\sum_{i \in N_k(x)} w_i},
+
+        with :math:`w_i = 1` for ``weights="uniform"`` and
+        :math:`w_i = 1/d(x, x_i)` for ``weights="distance"``. With distance
+        weights, if any neighbor is at distance zero, only the zero-distance
+        neighbors get weight (1 each).
+        """
         dist, idx = self.kneighbors(X)
         w = self._neighbor_weights(dist)
         labels = self.y_train_[idx]
@@ -166,7 +234,27 @@ class KNeighborsClassifier(ClassifierMixin, _KNeighborsBase):
         return votes / votes.sum(axis=1, keepdims=True)
 
     def predict(self, X: ArrayLike) -> np.ndarray:
-        """Return the majority-vote class of each row of ``X``."""
+        """Return the majority-vote class of each row of ``X``.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Query points.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples,)
+            Class from ``classes_`` with the largest (weighted) vote share;
+            ties go to the class that comes first in ``classes_``.
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
+        """
         scores = self.predict_proba(X)  # checks the fitted state first
         return self.classes_[np.argmax(scores, axis=1)]
 
@@ -193,7 +281,28 @@ class KNeighborsRegressor(RegressorMixin, _KNeighborsBase):
     """
 
     def fit(self, X: ArrayLike, y: ArrayLike) -> KNeighborsRegressor:
-        """Memorize the training data."""
+        """Memorize the training data.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Training features.
+        y : array-like of shape (n_samples,)
+            Real-valued targets.
+
+        Returns
+        -------
+        self : KNeighborsRegressor
+            The fitted estimator.
+
+        Raises
+        ------
+        ValueError
+            If ``n_neighbors`` exceeds the number of samples or is not
+            positive, ``weights`` is not ``"uniform"`` or ``"distance"``,
+            ``p`` is not a number >= 1, or ``X`` and ``y`` are not valid
+            arrays with the same number of samples.
+        """
         X, y = check_X_y(X, y)
         self._validate_params(X.shape[0])
         self.X_train_, self.y_train_ = X, y
@@ -201,7 +310,33 @@ class KNeighborsRegressor(RegressorMixin, _KNeighborsBase):
         return self
 
     def predict(self, X: ArrayLike) -> np.ndarray:
-        """Return the neighbor-average prediction for each row of ``X``."""
+        r"""Return the neighbor-average prediction for each row of ``X``.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Query points.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples,)
+            Weighted mean target of the ``n_neighbors`` nearest training
+            points (float64).
+
+        Raises
+        ------
+        NotFittedError
+            If called before ``fit``.
+        ValueError
+            If ``X`` is not a finite 2-D array or has a different number of
+            features than the training data.
+
+        Notes
+        -----
+        :math:`\hat y(x) = \sum_{i \in N_k(x)} w_i y_i / \sum_{i \in N_k(x)} w_i`
+        with the same weights as the classifier (uniform, or inverse
+        distance with exact matches taking all the weight).
+        """
         dist, idx = self.kneighbors(X)
         w = self._neighbor_weights(dist)
         return np.sum(w * self.y_train_[idx], axis=1) / np.sum(w, axis=1)

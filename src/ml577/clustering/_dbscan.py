@@ -75,12 +75,20 @@ class DBSCAN(BaseEstimator):
         Parameters
         ----------
         X : array-like of shape (n_samples, n_features)
+            Data to cluster.
         y : ignored
+            Present for API consistency.
 
         Returns
         -------
-        DBSCAN
+        self : DBSCAN
             The fitted estimator.
+
+        Raises
+        ------
+        ValueError
+            If ``eps`` is not a finite positive number, ``min_samples`` is
+            smaller than 1, or ``X`` is not a finite non-empty 2-D array.
         """
         eps = check_positive_float(self.eps, "eps")
         min_samples = check_positive_int(self.min_samples, "min_samples")
@@ -116,5 +124,30 @@ class DBSCAN(BaseEstimator):
         return self
 
     def fit_predict(self, X: ArrayLike, y: ArrayLike | None = None) -> np.ndarray:
-        """Fit and return the cluster labels."""
+        """Fit the model and return the cluster label of each row.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Data to cluster.
+        y : ignored
+            Present for API consistency.
+
+        Returns
+        -------
+        numpy.ndarray of shape (n_samples,)
+            ``labels_`` after fitting: cluster indices ``0, 1, ...`` and
+            ``-1`` (:data:`NOISE`) for noise points.
+
+        Raises
+        ------
+        ValueError
+            If ``eps`` is not a finite positive number, ``min_samples`` is
+            smaller than 1, or ``X`` is not a finite non-empty 2-D array.
+
+        Notes
+        -----
+        DBSCAN has no ``predict`` method: the clusters are defined only for
+        the points it was fitted on.
+        """
         return self.fit(X).labels_
