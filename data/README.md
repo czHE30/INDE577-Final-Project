@@ -4,19 +4,34 @@ All notebooks use the files in this folder; nothing is downloaded at run time.
 
 ## Source and license
 
-* **OpenRouter** (openrouter.ai): public model catalog, snapshot of
-  2026-11-23, and daily usage rankings, 2025-01-01 to 2026-11-22. The data were
-  collected through the OpenRouter API and organized into panels (release
-  `panels_2026-11-24`) before this project.
-  *Source: OpenRouter (openrouter.ai/rankings), as of 2026-11-23. Licensed
-  under CC BY 4.0.*
-* **Artificial Analysis** benchmark indices (`aa_*` columns), as distributed
-  through OpenRouter.
-  *Source: Artificial Analysis (artificialanalysis.ai) via OpenRouter
-  (openrouter.ai/rankings).*
-* **OpenRouter evals** (`or_gpqa_diamond_score`).
-  *Source: OpenRouter evals (openrouter.ai) via OpenRouter
-  (openrouter.ai/rankings).*
+The data come from [OpenRouter](https://openrouter.ai) and were collected
+through its API only (no web scraping, which OpenRouter's Terms of Service
+prohibit) and organized into panels (release `panels_2026-11-24`) before this
+project. Raw API responses were stored byte for byte with SHA-256 hashes. Two
+groups of endpoints were used, and they come with **different terms**:
+
+1. **Data API** (`/api/v1/datasets/rankings-daily`, `/api/v1/benchmarks`):
+   daily top-50 usage rankings, 2025-01-01 to 2026-11-22, and benchmark scores.
+   OpenRouter licenses the data returned by the Data API under **CC BY 4.0**.
+   In this folder that covers `openrouter_market_day.csv` (built from the daily
+   rankings; the open/closed shares use the catalog's open-weights flag), the
+   `usage_*` columns, and the benchmark columns of `openrouter_models.csv`.
+   * *Source: OpenRouter (openrouter.ai/rankings), as of 2026-11-23. Licensed
+     under CC BY 4.0.*
+   * Benchmark indices (`aa_*`): *Source: Artificial Analysis
+     (artificialanalysis.ai) via OpenRouter (openrouter.ai/rankings).*
+   * `or_gpqa_diamond_score`: *Source: OpenRouter evals (openrouter.ai) via
+     OpenRouter (openrouter.ai/rankings).*
+2. **Public model catalog** (`/api/v1/models` and
+   `/api/v1/models/{id}/endpoints`), snapshot of 2026-11-23: all other columns
+   of `openrouter_models.csv` (model identity, dates, context and output
+   limits, modalities, supported parameters, prices, provider and endpoint
+   counts, endpoint uptime, latency and throughput medians). OpenRouter's
+   CC BY 4.0 grant covers the Data API, **not** these catalog endpoints, and
+   its Terms of Service reserve the rights to the data on its services. These
+   factual listing fields are included only so that this non-commercial course
+   project can be reproduced; they are not offered under an open license, and
+   they will be removed if OpenRouter asks.
 
 The files are a verbatim subset of the release: rows and values are not
 changed, only columns are selected. Feature engineering (logs, flags, sample
@@ -29,6 +44,13 @@ data may be reused with attribution (CC BY 4.0), but the daily rankings must
 not be re-offered as a free competing API. This project only needs
 per-model summaries (total tokens, days in the top 50, first and last date) and
 market-wide daily aggregates, which are included.
+
+**Privacy.** The files contain model-level and market-level data only: no
+end-user, prompt or account information.
+
+**Gaps.** The Data API returned no ranking data for 2025-06-15 and
+2025-07-15, so `openrouter_market_day.csv` has 689 rows for the 691 days of the
+window, and per-model usage summaries do not count those two days.
 
 ## Files
 

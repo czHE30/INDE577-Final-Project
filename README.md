@@ -27,6 +27,7 @@ The project has two goals:
 - [Testing and continuous integration](#testing-and-continuous-integration)
 - [Data: source, license, and rebuild](#data-source-license-and-rebuild)
 - [Main findings](#main-findings)
+- [Ethics, privacy and licensing](#ethics-privacy-and-licensing)
 - [Known limitations](#known-limitations)
 
 ---
@@ -37,7 +38,7 @@ The project uses [uv](https://docs.astral.sh/uv/) for a reproducible,
 locked environment (Python 3.11 or newer; `.python-version` pins 3.12).
 
 ```bash
-git clone <this repository>
+git clone https://github.com/czHE30/INDE577-Final-Project.git
 cd INDE577-Final-Project
 uv sync --locked              # creates .venv with the exact versions in uv.lock
 uv run pytest                 # run the test suite
@@ -198,8 +199,13 @@ public model catalog (snapshot of 2026-11-23) and its daily usage rankings
 API and organized into panels before this project. The benchmark indices are
 Artificial Analysis scores as distributed through the catalog.
 
-**Citation.** *Source: OpenRouter (openrouter.ai/rankings), as of 2026-11-23.
-Licensed under CC BY 4.0.*
+**License and citation.** OpenRouter licenses the data returned by its Data
+API (daily rankings, benchmarks) under CC BY 4.0: *Source: OpenRouter
+(openrouter.ai/rankings), as of 2026-11-23. Licensed under CC BY 4.0.* The
+model-catalog fields (prices, context lengths, capabilities, providers) come
+from OpenRouter's public catalog API, which that license does not cover; they
+are included only to make this course project reproducible. See
+[`data/README.md`](data/README.md) for which columns fall under which terms.
 Benchmark indices: *Source: Artificial Analysis (artificialanalysis.ai) via
 OpenRouter (openrouter.ai/rankings).*
 
@@ -244,6 +250,26 @@ uv run python scripts/build_openrouter_dataset.py --source PATH/TO/panels_2026-1
   widely hosted open, older and smaller models); DBSCAN shows that the market
   is one continuous cloud with 47 outliers.
 
+## Ethics, privacy and licensing
+
+* **No personal data.** The units of analysis are AI models and their
+  developers; usage is aggregated token counts per model and day. The
+  committed files contain no end-user, prompt or account information. Some
+  developer names are public handles of individual model publishers; they are
+  used only as published on OpenRouter and analyzed in aggregate.
+* **License and attribution.** OpenRouter's ranking and benchmark data (Data
+  API) are CC BY 4.0 and cited in every notebook and in `data/README.md`;
+  benchmark indices are attributed to Artificial Analysis. The model-catalog
+  fields are not under that license and are included only for this
+  non-commercial course project. The model-by-day ranking panel is not redistributed,
+  because the daily rankings must not be re-offered as a free competing API.
+* **Representativeness.** The rankings cover only traffic routed through
+  OpenRouter, so "top 50 on OpenRouter" is not the same as "most used LLM"
+  overall.
+* **Responsible interpretation.** The results describe associations in a
+  market snapshot. They are not a quality ranking of vendors or models, and
+  should not be used as one.
+
 ## Known limitations
 
 * **Snapshot features, historical outcomes.** Catalog attributes are measured
@@ -263,5 +289,6 @@ uv run python scripts/build_openrouter_dataset.py --source PATH/TO/panels_2026-1
 
 ## License
 
-Code: MIT (see [`LICENSE`](LICENSE)). Data: CC BY 4.0, OpenRouter; see
-[`data/README.md`](data/README.md).
+Code: MIT (see [`LICENSE`](LICENSE)). Data: OpenRouter; the Data API part
+(rankings, benchmarks) is CC BY 4.0 and the catalog fields are not openly
+licensed. See [`data/README.md`](data/README.md).
