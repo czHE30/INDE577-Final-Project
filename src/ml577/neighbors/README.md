@@ -11,7 +11,9 @@ K-nearest-neighbor (KNN) classification and regression.
 Source: [`_knn.py`](_knn.py). Tests: [`tests/test_neighbors.py`](../../../tests/test_neighbors.py).
 Used in notebooks [01](../../../examples/01_regression_llm_prices.ipynb) (regression),
 [02](../../../examples/02_classification_open_weights.ipynb) (classification) and
-[04](../../../examples/04_pca_benchmarks_and_listings.ipynb) (KNN on PCA scores).
+[04](../../../examples/04_pca_benchmarks_and_listings.ipynb) (KNN on PCA scores);
+notebook [05](../../../examples/05_clustering_market_segments.ipynb) uses
+`pairwise_distances` for the DBSCAN k-distance plot.
 
 ## Idea
 

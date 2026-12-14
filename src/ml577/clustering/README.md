@@ -87,7 +87,7 @@ neighbor, sorted) helps choose $\varepsilon$, as in notebook 05.
 
 ## What the tests check
 
-* K-means: a two-point hand example; separated blobs are recovered; inertia
+* K-means: a four-point hand example (two points per cluster); separated blobs are recovered; inertia
   matches its definition and decreases with $K$; with one cluster the center
   is the mean; the seed makes results reproducible; random initialization
   also works; invalid hyperparameters raise errors.
