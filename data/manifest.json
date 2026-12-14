@@ -60,15 +60,15 @@
   },
   "outputs": {
     "openrouter_models.csv": {
-      "sha256": "90214531050750795de311b32888bb5b54e4eb41e77fe3b51b27447a0f81d89a",
+      "sha256": "574f5ac73099196cbf1dbad41c1348250503fe355b85fc2d004536cc48a8bd93",
       "rows": 743
     },
     "openrouter_market_day.csv": {
-      "sha256": "f20bf8775986aded7203b5093e2a14e78bcfd62b268a1092519d2c5fa71fc479",
+      "sha256": "62f459a99d893399d332a3e0112edcf247c2ef0d7a8323112cf76505c6128444",
       "rows": 689
     },
     "source_inventory.csv": {
-      "sha256": "8553937356b93f581b42abe602d5b5c4dc89b17833c264b4a7ef47de2d58e9e4",
+      "sha256": "d47ed8525069cf4a05d56e9b1fee96d409dca9bb5cac7d7fbcdc13437cca21d3",
       "rows": 14
     }
   }
