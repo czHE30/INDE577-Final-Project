@@ -37,9 +37,9 @@ sample covariance.
    of $S$.
 3. Sign convention: an axis and its negative describe the same direction, so
    each axis is flipped if needed to make its largest-magnitude loading
-   positive. The signs therefore do not depend on the SVD routine
-   (unless two loadings of an axis are almost tied in magnitude): refitting
-   gives identical results, and other machines agree up to floating-point
+   positive. Unless two loadings of an axis are almost tied in magnitude,
+   the signs therefore do not depend on the SVD routine: refitting gives
+   identical results, and other machines agree up to floating-point
    rounding.
 4. Keep $k$ components: an int keeps that many; a float in (0, 1) keeps the
    smallest number whose cumulative explained-variance ratio reaches it;
