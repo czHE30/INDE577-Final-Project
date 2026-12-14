@@ -11,6 +11,7 @@ from .._validation import (
     check_array,
     check_positive_float,
     check_positive_int,
+    check_real,
 )
 from ..base import BaseEstimator
 from ..neighbors import pairwise_distances
@@ -92,6 +93,7 @@ class DBSCAN(BaseEstimator):
         """
         eps = check_positive_float(self.eps, "eps")
         min_samples = check_positive_int(self.min_samples, "min_samples")
+        check_real(self.p, "p", low=1)  # Minkowski distances need p >= 1
         X = check_array(X)
         n = X.shape[0]
         neighborhoods = [

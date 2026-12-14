@@ -8,6 +8,7 @@ from sklearn.linear_model import LinearRegression as SkLinearRegression
 from sklearn.linear_model import LogisticRegression as SkLogisticRegression
 from sklearn.linear_model import Ridge
 
+from ml577 import NotFittedError
 from ml577.linear_models import LinearRegression, LogisticRegression
 
 
@@ -152,3 +153,104 @@ def test_logistic_loss_decreases():
     model = LogisticRegression(max_iter=200).fit(X, y)
     assert model.loss_curve_[-1] < model.loss_curve_[0]
     assert model.loss_curve_[0] == pytest.approx(np.log(2))  # zero init
+
+
+@pytest.mark.parametrize(
+    "kwargs, error, match",
+    [
+        ({"tol": -5.0}, ValueError, "tol"),
+        ({"tol": np.nan}, ValueError, "tol"),
+        ({"tol": "x"}, TypeError, "tol"),
+        ({"solver": "gd", "tol": -1.0}, ValueError, "tol"),
+        ({"fit_intercept": "no"}, TypeError, "fit_intercept"),
+        ({"fit_intercept": 1}, TypeError, "fit_intercept"),
+        ({"alpha": "a"}, TypeError, "alpha"),
+        ({"solver": "gd", "max_iter": 2.5}, TypeError, "max_iter"),
+    ],
+)
+def test_linear_regression_rejects_bad_tol_and_flags(kwargs, error, match):
+    with pytest.raises(error, match=match):
+        LinearRegression(**kwargs).fit([[0.0], [1.0]], [0.0, 1.0])
+
+
+def test_fit_intercept_accepts_numpy_bool():
+    X = np.array([[0.0], [1.0], [2.0]])
+    y = np.array([1.0, 3.0, 5.0])
+    a = LinearRegression(fit_intercept=np.bool_(False)).fit(X, y)
+    b = LinearRegression(fit_intercept=False).fit(X, y)
+    np.testing.assert_array_equal(a.coef_, b.coef_)
+    assert a.intercept_ == b.intercept_ == 0.0
+
+
+@pytest.mark.parametrize(
+    "kwargs, error, match",
+    [
+        ({"tol": -5.0}, ValueError, "tol"),
+        ({"tol": "x"}, TypeError, "tol"),
+        ({"learning_rate": "a"}, TypeError, "learning_rate"),
+        ({"alpha": -1.0}, ValueError, "alpha"),
+        ({"max_iter": 0}, ValueError, "max_iter"),
+    ],
+)
+def test_logistic_rejects_bad_hyperparameters(kwargs, error, match):
+    with pytest.raises(error, match=match):
+        LogisticRegression(**kwargs).fit([[0.0], [1.0]], [0, 1])
+
+
+@pytest.mark.parametrize(
+    "y",
+    [
+        [0.0, 1.0, np.nan, 1.0],
+        [0.0, 1.0, np.inf, 1.0],
+        ["a", "b", None, "b"],
+        np.array(["a", "b", np.nan, "b"], dtype=object),
+    ],
+)
+def test_logistic_rejects_missing_labels(y):
+    X = np.array([[0.0], [1.0], [2.0], [3.0]])
+    with pytest.raises(ValueError, match="y contains"):
+        LogisticRegression().fit(X, y)
+
+
+def test_logistic_keeps_string_and_integer_labels():
+    X = np.array([[0.0], [1.0], [2.0], [3.0]])
+    model = LogisticRegression().fit(X, ["no", "no", "yes", "yes"])
+    assert list(model.classes_) == ["no", "yes"]
+    assert set(model.predict(X)) <= {"no", "yes"}
+    model = LogisticRegression().fit(X, np.array([3, 3, 7, 7]))
+    np.testing.assert_array_equal(model.classes_, [3, 7])
+
+
+def test_failed_gd_fit_does_not_leave_a_fitted_model():
+    X = np.arange(10.0).reshape(-1, 1) * 100
+    model = LinearRegression(solver="gd", learning_rate=1.0, max_iter=200)
+    with pytest.raises(FloatingPointError):
+        model.fit(X, X[:, 0])
+    for attr in ("coef_", "intercept_", "loss_curve_", "n_iter_", "n_features_in_"):
+        assert not hasattr(model, attr)
+    with pytest.raises(NotFittedError):
+        model.predict(X)
+
+
+def test_failed_gd_refit_keeps_the_previous_fit():
+    X = np.arange(10.0).reshape(-1, 1) * 100
+    y = X[:, 0]
+    model = LinearRegression(solver="gd", learning_rate=1e-7, max_iter=20).fit(X, y)
+    coef, curve, n_iter = model.coef_.copy(), list(model.loss_curve_), model.n_iter_
+    model.set_params(learning_rate=1.0, max_iter=200)
+    with pytest.raises(FloatingPointError):
+        model.fit(X, y)
+    np.testing.assert_array_equal(model.coef_, coef)
+    assert model.loss_curve_ == curve
+    assert model.n_iter_ == n_iter
+
+
+def test_failed_logistic_refit_keeps_the_previous_fit():
+    X = np.array([[0.0], [1.0], [2.0], [3.0]])
+    model = LogisticRegression(max_iter=50).fit(X, [0, 0, 1, 1])
+    coef = model.coef_.copy()
+    with pytest.raises(ValueError, match="two classes"):
+        model.fit(X[:, [0, 0]], [1, 1, 1, 1])
+    np.testing.assert_array_equal(model.classes_, [0, 1])
+    np.testing.assert_array_equal(model.coef_, coef)
+    assert model.n_features_in_ == 1
