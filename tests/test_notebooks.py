@@ -71,9 +71,16 @@ def test_notebook_starts_with_a_question_and_ends_with_a_conclusion(path):
     assert markdown[0].lstrip().startswith("# "), "first cell should be a title"
     text = "\n".join(markdown).lower()
     assert "source: openrouter" in text, "data source must be cited"
-    if not path.name.startswith("00"):
-        assert "conclusion" in text
-        assert "limitation" in text
+    # Every notebook, the data tour included, ends with a limitations section
+    # and a conclusion, each under its own level-2 heading.
+    headings = [
+        line.lower()
+        for cell in markdown
+        for line in cell.splitlines()
+        if line.startswith("## ")
+    ]
+    assert any("limitation" in h for h in headings), "no limitations heading"
+    assert any("conclusion" in h for h in headings), "no conclusion heading"
 
 
 @pytest.mark.parametrize("path", NOTEBOOKS, ids=lambda p: p.name)

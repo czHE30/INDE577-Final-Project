@@ -19,6 +19,7 @@ check.
 | [`clustering`](clustering/README.md) | `KMeans`, `DBSCAN` | Lloyd's algorithm with k-means++ seeding and several restarts; density-based clustering by breadth-first expansion of core points |
 | `preprocessing` | `StandardScaler`, `train_test_split`, `kfold_indices` | scaling with training statistics, (stratified) splits, K-fold indices |
 | `model_selection` | `cross_val_score`, `bootstrap_ci` | K-fold CV with the scaler refitted inside each fold; percentile bootstrap intervals |
+| `pipeline` | `Pipeline`, `make_pipeline` | chains transformers and a final estimator; `fit` fits each step on the previous step's output, `predict` / `score` pass new data through the fitted steps only (used for PCA + KNN in notebook 04) |
 | `datasets` | `load_openrouter_models`, `load_openrouter_market_day`, `text_llm_table`, `FEATURE_DESCRIPTIONS` | loading the committed OpenRouter data and building the modelling table (needs pandas) |
 | `base` | `BaseEstimator`, `RegressorMixin`, `ClassifierMixin` | `get_params` / `set_params` from the constructor signature; default `score` |
 | `_validation` | `NotFittedError` and input checks | shared validation used by every estimator |
