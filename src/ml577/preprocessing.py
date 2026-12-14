@@ -1,0 +1,156 @@
+"""Preprocessing utilities: standardization and leakage-safe data splitting."""
+
+from __future__ import annotations
+
+import numpy as np
+
+from ._validation import (
+    check_array,
+    check_is_fitted,
+    check_n_features,
+    check_random_state,
+)
+from .base import BaseEstimator
+
+__all__ = ["StandardScaler", "train_test_split", "kfold_indices"]
+
+
+def kfold_indices(n_samples: int, n_splits: int = 5, random_state=None):
+    """Yield ``(train_idx, val_idx)`` pairs for shuffled K-fold cross-validation.
+
+    Every sample appears in exactly one validation fold. Use this on the
+    training split only, so that model selection never sees the test split.
+
+    Parameters
+    ----------
+    n_samples : int
+        Number of samples to split.
+    n_splits : int, default=5
+        Number of folds (>= 2 and <= ``n_samples``).
+    random_state : None, int or numpy.random.Generator, default=None
+        Seed for the shuffle.
+
+    Yields
+    ------
+    train_idx, val_idx : numpy.ndarray
+        Integer index arrays.
+    """
+    if n_splits < 2 or n_splits > n_samples:
+        raise ValueError(
+            f"n_splits must be between 2 and n_samples={n_samples}; got {n_splits}."
+        )
+    perm = check_random_state(random_state).permutation(n_samples)
+    folds = np.array_split(perm, n_splits)
+    for i, val_idx in enumerate(folds):
+        train_idx = np.concatenate([f for j, f in enumerate(folds) if j != i])
+        yield train_idx, val_idx
+
+
+class StandardScaler(BaseEstimator):
+    """Standardize features to zero mean and unit variance.
+
+    ``z = (x - mean) / std`` where ``mean`` and ``std`` are learned **only**
+    from the data passed to :meth:`fit` (normally the training split), so the
+    test split never influences preprocessing.
+
+    Attributes
+    ----------
+    mean_ : numpy.ndarray of shape (n_features,)
+        Per-feature training mean.
+    scale_ : numpy.ndarray of shape (n_features,)
+        Per-feature training standard deviation (constant features get 1).
+    n_features_in_ : int
+        Number of features seen during ``fit``.
+    """
+
+    def fit(self, X, y=None) -> StandardScaler:
+        """Learn the per-feature mean and standard deviation of ``X``."""
+        X = check_array(X)
+        self.mean_ = X.mean(axis=0)
+        scale = X.std(axis=0)
+        scale[scale == 0.0] = 1.0
+        self.scale_ = scale
+        self.n_features_in_ = X.shape[1]
+        return self
+
+    def transform(self, X) -> np.ndarray:
+        """Standardize ``X`` with the statistics learned in ``fit``."""
+        check_is_fitted(self, "mean_")
+        X = check_array(X)
+        check_n_features(self, X)
+        return (X - self.mean_) / self.scale_
+
+    def fit_transform(self, X, y=None) -> np.ndarray:
+        """Fit to ``X`` and return the standardized ``X``."""
+        return self.fit(X).transform(X)
+
+    def inverse_transform(self, Z) -> np.ndarray:
+        """Map standardized data back to the original units."""
+        check_is_fitted(self, "mean_")
+        Z = check_array(Z, name="Z")
+        return Z * self.scale_ + self.mean_
+
+
+def train_test_split(
+    *arrays,
+    test_size: float = 0.25,
+    random_state=None,
+    stratify=None,
+):
+    """Randomly split arrays into training and test subsets.
+
+    Parameters
+    ----------
+    *arrays : array-like
+        Arrays with the same first dimension (for example ``X`` and ``y``).
+    test_size : float, default=0.25
+        Fraction of samples placed in the test split, in (0, 1).
+    random_state : None, int or numpy.random.Generator, default=None
+        Seed that makes the split reproducible.
+    stratify : array-like of shape (n_samples,), default=None
+        If given, class proportions of this label vector are preserved in both
+        splits.
+
+    Returns
+    -------
+    list of numpy.ndarray
+        ``[a_train, a_test, b_train, b_test, ...]`` in the order given.
+
+    Raises
+    ------
+    ValueError
+        If no arrays are given, lengths differ, or ``test_size`` is invalid.
+    """
+    if not arrays:
+        raise ValueError("At least one array is required.")
+    arrays = [np.asarray(a) for a in arrays]
+    n = arrays[0].shape[0]
+    if any(a.shape[0] != n for a in arrays):
+        raise ValueError("All arrays must have the same number of samples.")
+    if not 0.0 < float(test_size) < 1.0:
+        raise ValueError(f"test_size must be in (0, 1); got {test_size}.")
+    rng = check_random_state(random_state)
+
+    if stratify is None:
+        perm = rng.permutation(n)
+        n_test = max(1, int(round(test_size * n)))
+        test_idx, train_idx = perm[:n_test], perm[n_test:]
+    else:
+        labels = np.asarray(stratify)
+        if labels.shape[0] != n:
+            raise ValueError("stratify must have the same length as the arrays.")
+        test_parts, train_parts = [], []
+        for cls in np.unique(labels):
+            idx = rng.permutation(np.flatnonzero(labels == cls))
+            n_test = int(round(test_size * idx.size))
+            test_parts.append(idx[:n_test])
+            train_parts.append(idx[n_test:])
+        test_idx = rng.permutation(np.concatenate(test_parts))
+        train_idx = rng.permutation(np.concatenate(train_parts))
+
+    if train_idx.size == 0:
+        raise ValueError("test_size leaves no samples for training.")
+    out = []
+    for a in arrays:
+        out.extend([a[train_idx], a[test_idx]])
+    return out
