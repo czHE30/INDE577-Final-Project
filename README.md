@@ -92,7 +92,12 @@ Every notebook states a question, documents the data and features, explores
 them, explains the algorithm (intuition and mathematics), imports the model
 from `ml577`, explains preprocessing and the train/validation/test split,
 evaluates with appropriate metrics and uncertainty, interprets the results, and
-discusses assumptions and limitations.
+discusses assumptions and limitations. Before the market data, notebooks 01-05
+also show each algorithm on a small toy problem whose answer is known (a noisy
+sine curve, two interleaving "moons", XOR, a correlated two-dimensional cloud),
+so that its behaviour can be seen directly: decision boundaries, variance
+reduction by averaging, boosting stage by stage, principal axes, and what
+K-means and DBSCAN call a cluster.
 
 | Notebook | Question | Algorithms (from `ml577`) |
 |---|---|---|
