@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from .._validation import (
+    ArrayLike,
     check_array,
     check_is_fitted,
     check_n_features,
@@ -91,7 +92,7 @@ class LinearRegression(RegressorMixin, BaseEstimator):
             residual = y - X @ w - b
             return float(np.mean(residual**2) + self.alpha * w @ w)
 
-    def fit(self, X, y) -> LinearRegression:
+    def fit(self, X: ArrayLike, y: ArrayLike) -> LinearRegression:
         """Fit the model to training data.
 
         Parameters
@@ -149,7 +150,7 @@ class LinearRegression(RegressorMixin, BaseEstimator):
         self.coef_, self.intercept_, self.n_iter_ = w, float(b), epoch
         return self
 
-    def predict(self, X) -> np.ndarray:
+    def predict(self, X: ArrayLike) -> np.ndarray:
         """Predict targets ``X @ coef_ + intercept_``.
 
         Parameters
@@ -228,7 +229,7 @@ class LogisticRegression(ClassifierMixin, BaseEstimator):
         self.alpha = alpha
         self.tol = tol
 
-    def fit(self, X, y) -> LogisticRegression:
+    def fit(self, X: ArrayLike, y: ArrayLike) -> LogisticRegression:
         """Fit the classifier.
 
         Parameters
@@ -272,18 +273,18 @@ class LogisticRegression(ClassifierMixin, BaseEstimator):
         self.coef_, self.intercept_, self.n_iter_ = W, b, epoch
         return self
 
-    def decision_function(self, X) -> np.ndarray:
+    def decision_function(self, X: ArrayLike) -> np.ndarray:
         """Return the class scores ``X @ coef_ + intercept_``."""
         check_is_fitted(self, "coef_")
         X = check_array(X)
         check_n_features(self, X)
         return X @ self.coef_ + self.intercept_
 
-    def predict_proba(self, X) -> np.ndarray:
+    def predict_proba(self, X: ArrayLike) -> np.ndarray:
         """Return class probabilities of shape (n_samples, n_classes)."""
         return _softmax(self.decision_function(X))
 
-    def predict(self, X) -> np.ndarray:
+    def predict(self, X: ArrayLike) -> np.ndarray:
         """Return the most probable class label for each row of ``X``."""
         scores = self.decision_function(X)  # checks the fitted state first
         return self.classes_[np.argmax(scores, axis=1)]

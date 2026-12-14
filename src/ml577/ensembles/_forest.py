@@ -5,6 +5,8 @@ from __future__ import annotations
 import numpy as np
 
 from .._validation import (
+    ArrayLike,
+    SeedLike,
     check_array,
     check_is_fitted,
     check_n_features,
@@ -60,10 +62,10 @@ class _BaseForest(BaseEstimator):
         max_depth: int | None = None,
         min_samples_split: int = 2,
         min_samples_leaf: int = 1,
-        max_features="sqrt",
+        max_features: int | float | str | None = "sqrt",
         bootstrap: bool = True,
         oob_score: bool = False,
-        random_state=None,
+        random_state: SeedLike = None,
     ) -> None:
         self.n_estimators = n_estimators
         self.max_depth = max_depth
@@ -124,7 +126,7 @@ class RandomForestClassifier(ClassifierMixin, _BaseForest):
     )
     _tree_class = DecisionTreeClassifier
 
-    def fit(self, X, y) -> RandomForestClassifier:
+    def fit(self, X: ArrayLike, y: ArrayLike) -> RandomForestClassifier:
         """Fit the forest.
 
         Parameters
@@ -152,7 +154,7 @@ class RandomForestClassifier(ClassifierMixin, _BaseForest):
             self.oob_score_ = float(np.mean(np.argmax(votes[seen], 1) == y_idx[seen]))
         return self
 
-    def predict_proba(self, X) -> np.ndarray:
+    def predict_proba(self, X: ArrayLike) -> np.ndarray:
         """Return the mean class probabilities over trees, shape (n, n_classes)."""
         X = self._check_X(X)
         proba = np.zeros((X.shape[0], self.classes_.size))
@@ -161,7 +163,7 @@ class RandomForestClassifier(ClassifierMixin, _BaseForest):
             proba[:, tree.classes_] += tree.predict_proba(X)
         return proba / len(self.estimators_)
 
-    def predict(self, X) -> np.ndarray:
+    def predict(self, X: ArrayLike) -> np.ndarray:
         """Return the class with the highest mean probability."""
         scores = self.predict_proba(X)  # checks the fitted state first
         return self.classes_[np.argmax(scores, axis=1)]
@@ -185,10 +187,10 @@ class RandomForestRegressor(RegressorMixin, _BaseForest):
         max_depth: int | None = None,
         min_samples_split: int = 2,
         min_samples_leaf: int = 1,
-        max_features=1.0,
+        max_features: int | float | str | None = 1.0,
         bootstrap: bool = True,
         oob_score: bool = False,
-        random_state=None,
+        random_state: SeedLike = None,
     ) -> None:
         super().__init__(
             n_estimators=n_estimators,
@@ -201,7 +203,7 @@ class RandomForestRegressor(RegressorMixin, _BaseForest):
             random_state=random_state,
         )
 
-    def fit(self, X, y) -> RandomForestRegressor:
+    def fit(self, X: ArrayLike, y: ArrayLike) -> RandomForestRegressor:
         """Fit the forest.
 
         Parameters
@@ -230,7 +232,7 @@ class RandomForestRegressor(RegressorMixin, _BaseForest):
             self.oob_score_ = float(1 - resid / tot) if tot > 0 else 0.0
         return self
 
-    def predict(self, X) -> np.ndarray:
+    def predict(self, X: ArrayLike) -> np.ndarray:
         """Return the mean tree prediction for each row of ``X``."""
         X = self._check_X(X)
         return np.mean([tree.predict(X) for tree in self.estimators_], axis=0)

@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 import numpy as np
 
 from .._validation import (
+    ArrayLike,
+    SeedLike,
     check_array,
     check_is_fitted,
     check_n_features,
@@ -69,7 +73,7 @@ class GradientBoostingRegressor(RegressorMixin, BaseEstimator):
         max_depth: int = 3,
         min_samples_leaf: int = 1,
         subsample: float = 1.0,
-        random_state=None,
+        random_state: SeedLike = None,
     ) -> None:
         self.n_estimators = n_estimators
         self.learning_rate = learning_rate
@@ -78,7 +82,7 @@ class GradientBoostingRegressor(RegressorMixin, BaseEstimator):
         self.subsample = subsample
         self.random_state = random_state
 
-    def fit(self, X, y) -> GradientBoostingRegressor:
+    def fit(self, X: ArrayLike, y: ArrayLike) -> GradientBoostingRegressor:
         """Fit the boosted ensemble.
 
         Parameters
@@ -120,7 +124,7 @@ class GradientBoostingRegressor(RegressorMixin, BaseEstimator):
         )
         return self
 
-    def staged_predict(self, X):
+    def staged_predict(self, X: ArrayLike) -> Iterator[np.ndarray]:
         """Yield predictions after each boosting stage (for learning curves).
 
         Parameters
@@ -139,7 +143,7 @@ class GradientBoostingRegressor(RegressorMixin, BaseEstimator):
             F = F + self.learning_rate * tree.predict(X)
             yield F
 
-    def predict(self, X) -> np.ndarray:
+    def predict(self, X: ArrayLike) -> np.ndarray:
         """Return ``F_0 + nu * sum_m h_m(X)``."""
         check_is_fitted(self, "estimators_")
         X = check_array(X)

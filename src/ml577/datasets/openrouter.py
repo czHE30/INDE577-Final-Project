@@ -11,8 +11,12 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 __all__ = [
     "find_data_dir",
@@ -76,7 +80,7 @@ def find_data_dir(start: str | Path | None = None) -> Path:
     )
 
 
-def load_openrouter_models(data_dir: str | Path | None = None):
+def load_openrouter_models(data_dir: str | Path | None = None) -> pd.DataFrame:
     """Load the catalog extract: one row per OpenRouter model (743 rows).
 
     Parameters
@@ -99,7 +103,7 @@ def load_openrouter_models(data_dir: str | Path | None = None):
     return df
 
 
-def load_openrouter_market_day(data_dir: str | Path | None = None):
+def load_openrouter_market_day(data_dir: str | Path | None = None) -> pd.DataFrame:
     """Load the market-wide daily aggregates (one row per day, 689 rows)."""
     import pandas as pd
 
@@ -116,7 +120,7 @@ def _modalities(value) -> list[str]:
     return [str(v) for v in json.loads(value)]
 
 
-def text_llm_table(models):
+def text_llm_table(models: pd.DataFrame) -> pd.DataFrame:
     """Build the modelling table of paid text-generation models.
 
     Keeps catalog rows that are (1) not a ``:free`` variant, (2) not a

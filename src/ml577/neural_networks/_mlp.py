@@ -5,6 +5,8 @@ from __future__ import annotations
 import numpy as np
 
 from .._validation import (
+    ArrayLike,
+    SeedLike,
     check_array,
     check_is_fitted,
     check_n_features,
@@ -128,7 +130,7 @@ class MLPClassifier(ClassifierMixin, BaseEstimator):
         momentum: float = 0.9,
         tol: float = 1e-6,
         n_iter_no_change: int = 10,
-        random_state=None,
+        random_state: SeedLike = None,
     ) -> None:
         self.hidden_layer_sizes = hidden_layer_sizes
         self.activation = activation
@@ -177,7 +179,7 @@ class MLPClassifier(ClassifierMixin, BaseEstimator):
         penalty = 0.5 * self.alpha * sum(np.sum(W**2) for W in self.coefs_)
         return float(data + penalty)
 
-    def fit(self, X, y) -> MLPClassifier:
+    def fit(self, X: ArrayLike, y: ArrayLike) -> MLPClassifier:
         """Train the network.
 
         Parameters
@@ -250,14 +252,14 @@ class MLPClassifier(ClassifierMixin, BaseEstimator):
         self.n_iter_ = epoch
         return self
 
-    def predict_proba(self, X) -> np.ndarray:
+    def predict_proba(self, X: ArrayLike) -> np.ndarray:
         """Return class probabilities of shape (n_samples, n_classes)."""
         check_is_fitted(self, "coefs_")
         X = check_array(X)
         check_n_features(self, X)
         return self._forward(X)[1][-1]
 
-    def predict(self, X) -> np.ndarray:
+    def predict(self, X: ArrayLike) -> np.ndarray:
         """Return the most probable class label for each row of ``X``."""
         scores = self.predict_proba(X)  # checks the fitted state first
         return self.classes_[np.argmax(scores, axis=1)]
