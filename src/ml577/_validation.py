@@ -1,0 +1,181 @@
+"""Input validation and fitted-state helpers shared by every estimator."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+import numpy as np
+
+__all__ = [
+    "NotFittedError",
+    "check_array",
+    "check_X_y",
+    "check_is_fitted",
+    "check_n_features",
+    "check_random_state",
+    "check_positive_int",
+    "check_positive_float",
+]
+
+
+class NotFittedError(RuntimeError):
+    """Raised when ``predict``-style methods are called before ``fit``."""
+
+
+def check_array(X, *, name: str = "X", ensure_2d: bool = True) -> np.ndarray:
+    """Convert ``X`` to a finite float array and validate its shape.
+
+    Parameters
+    ----------
+    X : array-like
+        Input data.
+    name : str, default="X"
+        Name used in error messages.
+    ensure_2d : bool, default=True
+        If True, ``X`` must be two-dimensional with at least one row and one
+        column.
+
+    Returns
+    -------
+    numpy.ndarray
+        A float64 copy-free view of ``X`` when possible.
+
+    Raises
+    ------
+    TypeError
+        If ``X`` cannot be converted to a numeric array.
+    ValueError
+        If ``X`` has the wrong number of dimensions, is empty, or contains
+        NaN or infinite values.
+    """
+    try:
+        arr = np.asarray(X, dtype=float)
+    except (TypeError, ValueError) as exc:
+        raise TypeError(f"{name} must be numeric array-like; got {type(X)!r}.") from exc
+    if ensure_2d:
+        if arr.ndim != 2:
+            raise ValueError(
+                f"{name} must be 2-dimensional (n_samples, n_features); "
+                f"got shape {arr.shape}. Reshape a single feature with "
+                "X.reshape(-1, 1)."
+            )
+        if arr.shape[0] == 0 or arr.shape[1] == 0:
+            raise ValueError(f"{name} must be non-empty; got shape {arr.shape}.")
+    if not np.all(np.isfinite(arr)):
+        raise ValueError(f"{name} contains NaN or infinite values.")
+    return arr
+
+
+def check_X_y(X, y, *, y_numeric: bool = True) -> tuple[np.ndarray, np.ndarray]:
+    """Validate a feature matrix and a target vector together.
+
+    Parameters
+    ----------
+    X : array-like of shape (n_samples, n_features)
+        Feature matrix.
+    y : array-like of shape (n_samples,)
+        Target vector.
+    y_numeric : bool, default=True
+        If True, ``y`` is converted to float and must be finite. If False,
+        ``y`` is kept as given (class labels may be strings or integers).
+
+    Returns
+    -------
+    X : numpy.ndarray of shape (n_samples, n_features)
+    y : numpy.ndarray of shape (n_samples,)
+
+    Raises
+    ------
+    ValueError
+        If shapes are inconsistent or ``y`` is not one-dimensional.
+    """
+    X = check_array(X)
+    y_arr = np.asarray(y)
+    if y_arr.ndim == 2 and y_arr.shape[1] == 1:
+        y_arr = y_arr.ravel()
+    if y_arr.ndim != 1:
+        raise ValueError(f"y must be 1-dimensional; got shape {y_arr.shape}.")
+    if y_arr.shape[0] != X.shape[0]:
+        raise ValueError(
+            f"X and y have inconsistent numbers of samples: "
+            f"{X.shape[0]} != {y_arr.shape[0]}."
+        )
+    if y_numeric:
+        y_arr = check_array(y_arr, name="y", ensure_2d=False)
+    return X, y_arr
+
+
+def check_is_fitted(estimator, attributes: str | Sequence[str]) -> None:
+    """Raise :class:`NotFittedError` unless all fitted attributes exist.
+
+    Parameters
+    ----------
+    estimator : object
+        The estimator to inspect.
+    attributes : str or sequence of str
+        Names of attributes that are set by ``fit`` (by convention they end
+        with an underscore).
+
+    Raises
+    ------
+    NotFittedError
+        If any of the attributes is missing.
+    """
+    if isinstance(attributes, str):
+        attributes = [attributes]
+    if not all(hasattr(estimator, attr) for attr in attributes):
+        raise NotFittedError(
+            f"This {type(estimator).__name__} instance is not fitted yet. "
+            "Call 'fit' with appropriate arguments before using this method."
+        )
+
+
+def check_n_features(estimator, X: np.ndarray) -> None:
+    """Check that ``X`` has the number of columns seen during ``fit``."""
+    if X.shape[1] != estimator.n_features_in_:
+        raise ValueError(
+            f"X has {X.shape[1]} features, but {type(estimator).__name__} "
+            f"was fitted with {estimator.n_features_in_} features."
+        )
+
+
+def check_random_state(seed) -> np.random.Generator:
+    """Turn ``seed`` into a :class:`numpy.random.Generator`.
+
+    Parameters
+    ----------
+    seed : None, int or numpy.random.Generator
+        ``None`` gives fresh entropy, an ``int`` gives a reproducible
+        generator, and an existing generator is returned unchanged.
+
+    Returns
+    -------
+    numpy.random.Generator
+    """
+    if seed is None or isinstance(seed, (int, np.integer)):
+        return np.random.default_rng(seed)
+    if isinstance(seed, np.random.Generator):
+        return seed
+    raise TypeError(
+        f"random_state must be None, an int, or a numpy Generator; got {seed!r}."
+    )
+
+
+def check_positive_int(value, name: str, *, minimum: int = 1) -> int:
+    """Validate that ``value`` is an integer greater than or equal to ``minimum``."""
+    if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+        raise TypeError(f"{name} must be an integer; got {value!r}.")
+    if value < minimum:
+        raise ValueError(f"{name} must be >= {minimum}; got {value}.")
+    return int(value)
+
+
+def check_positive_float(value, name: str, *, allow_zero: bool = False) -> float:
+    """Validate that ``value`` is a positive (or non-negative) real number."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, np.number)):
+        raise TypeError(f"{name} must be a real number; got {value!r}.")
+    value = float(value)
+    if not np.isfinite(value) or value < 0 or (value == 0 and not allow_zero):
+        bound = ">= 0" if allow_zero else "> 0"
+        raise ValueError(f"{name} must be finite and {bound}; got {value}.")
+    return value

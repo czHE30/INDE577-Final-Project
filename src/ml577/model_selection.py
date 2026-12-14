@@ -1,0 +1,119 @@
+"""Leakage-safe cross-validation and bootstrap uncertainty for test metrics."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+import numpy as np
+
+from ._validation import check_positive_int, check_random_state
+from .preprocessing import StandardScaler, kfold_indices
+
+__all__ = ["cross_val_score", "bootstrap_ci"]
+
+
+def cross_val_score(
+    make_estimator: Callable[[], object],
+    X,
+    y,
+    score: Callable[[np.ndarray, np.ndarray], float] | None = None,
+    *,
+    n_splits: int = 5,
+    standardize: bool = True,
+    random_state=None,
+) -> np.ndarray:
+    """K-fold cross-validated scores, refitting preprocessing inside each fold.
+
+    In every fold the scaler is fitted on that fold's training rows only, so
+    the validation rows never influence preprocessing (no leakage).
+
+    Parameters
+    ----------
+    make_estimator : callable
+        Zero-argument function returning a fresh, unfitted estimator.
+    X : array-like of shape (n_samples, n_features)
+    y : array-like of shape (n_samples,)
+    score : callable, optional
+        Metric ``score(y_true, y_pred) -> float`` computed on each validation
+        fold; defaults to the estimator's own ``score`` method (R^2 for
+        regressors, accuracy for classifiers).
+    n_splits : int, default=5
+        Number of folds.
+    standardize : bool, default=True
+        Whether to standardize features inside each fold.
+    random_state : None, int or numpy.random.Generator, default=None
+        Seed for the fold assignment.
+
+    Returns
+    -------
+    numpy.ndarray of shape (n_splits,)
+        One score per fold.
+    """
+    X = np.asarray(X, dtype=float)
+    y = np.asarray(y)
+    check_positive_int(n_splits, "n_splits", minimum=2)
+    scores = []
+    for train_idx, val_idx in kfold_indices(len(X), n_splits, random_state):
+        X_tr, X_val = X[train_idx], X[val_idx]
+        if standardize:
+            scaler = StandardScaler().fit(X_tr)
+            X_tr, X_val = scaler.transform(X_tr), scaler.transform(X_val)
+        model = make_estimator().fit(X_tr, y[train_idx])
+        if score is None:
+            scores.append(model.score(X_val, y[val_idx]))
+        else:
+            scores.append(score(y[val_idx], model.predict(X_val)))
+    return np.asarray(scores, dtype=float)
+
+
+def bootstrap_ci(
+    y_true,
+    y_pred,
+    metric: Callable[[np.ndarray, np.ndarray], float],
+    *,
+    n_resamples: int = 2000,
+    level: float = 0.95,
+    random_state=None,
+) -> tuple[float, float, float]:
+    """Percentile bootstrap confidence interval for a test-set metric.
+
+    Test rows are resampled with replacement and the metric is recomputed on
+    each resample; the interval reflects sampling variability of the test set
+    (not of model training).
+
+    Parameters
+    ----------
+    y_true, y_pred : array-like of shape (n_samples,)
+        Targets and predictions (or scores) on the test set.
+    metric : callable
+        ``metric(y_true, y_pred) -> float``.
+    n_resamples : int, default=2000
+        Number of bootstrap resamples.
+    level : float, default=0.95
+        Confidence level in (0, 1).
+    random_state : None, int or numpy.random.Generator, default=None
+        Seed for the resampling.
+
+    Returns
+    -------
+    estimate, lower, upper : float
+        The metric on the full test set and the interval bounds.
+    """
+    y_true, y_pred = np.asarray(y_true), np.asarray(y_pred)
+    if y_true.shape[0] != y_pred.shape[0]:
+        raise ValueError("y_true and y_pred must have the same length.")
+    if not 0.0 < level < 1.0:
+        raise ValueError(f"level must be in (0, 1); got {level}.")
+    n_resamples = check_positive_int(n_resamples, "n_resamples")
+    rng = check_random_state(random_state)
+    n = y_true.shape[0]
+    stats = []
+    for _ in range(n_resamples):
+        idx = rng.integers(0, n, size=n)
+        try:
+            stats.append(metric(y_true[idx], y_pred[idx]))
+        except ValueError:  # e.g. AUC on a resample with a single class
+            continue
+    alpha = (1.0 - level) / 2.0
+    lower, upper = np.quantile(stats, [alpha, 1.0 - alpha])
+    return float(metric(y_true, y_pred)), float(lower), float(upper)
