@@ -133,6 +133,10 @@ class MLPClassifier(ClassifierMixin, BaseEstimator):
         Training objective after each epoch.
     n_iter_ : int
         Number of epochs run.
+    activation_ : str
+        The hidden-layer activation used in ``fit``; prediction uses this
+        value, so changing ``activation`` after fitting has no effect until
+        the next ``fit``.
     n_features_in_ : int
         Number of features seen during ``fit``.
 
@@ -189,15 +193,19 @@ class MLPClassifier(ClassifierMixin, BaseEstimator):
         X: np.ndarray,
         coefs: list[np.ndarray] | None = None,
         intercepts: list[np.ndarray] | None = None,
+        activation: str | None = None,
     ) -> tuple[list[np.ndarray], list[np.ndarray]]:
         """Return pre-activations ``Z`` and activations ``A`` (A[0] = X).
 
-        ``coefs`` and ``intercepts`` default to the fitted ``coefs_`` and
-        ``intercepts_``; ``fit`` passes the weights it is still training.
+        ``coefs``, ``intercepts`` and ``activation`` default to the fitted
+        ``coefs_``, ``intercepts_`` and ``activation_``; ``fit`` passes the
+        weights it is still training and the validated ``activation``.
         """
         if coefs is None:
             coefs, intercepts = self.coefs_, self.intercepts_
-        act, _ = _ACTIVATIONS[self.activation]
+        if activation is None:
+            activation = self.activation_
+        act, _ = _ACTIVATIONS[activation]
         A, Z = [X], []
         last = len(coefs) - 1
         for i, (W, b) in enumerate(zip(coefs, intercepts, strict=True)):
@@ -275,7 +283,7 @@ class MLPClassifier(ClassifierMixin, BaseEstimator):
             order = rng.permutation(n)
             for start in range(0, n, batch):
                 idx = order[start : start + batch]
-                Z, A = self._forward(X[idx], coefs, intercepts)
+                Z, A = self._forward(X[idx], coefs, intercepts, self.activation)
                 delta = (A[-1] - Y[idx]) / idx.size  # dJ/dz at the output
                 for layer in range(len(coefs) - 1, -1, -1):
                     grad_W = A[layer].T @ delta + alpha * coefs[layer]
@@ -286,7 +294,8 @@ class MLPClassifier(ClassifierMixin, BaseEstimator):
                     vel_b[layer] = mu * vel_b[layer] - lr * grad_b
                     coefs[layer] += vel_W[layer]
                     intercepts[layer] += vel_b[layer]
-            loss = self._loss(self._forward(X, coefs, intercepts)[1][-1], y_idx, coefs)
+            P = self._forward(X, coefs, intercepts, self.activation)[1][-1]
+            loss = self._loss(P, y_idx, coefs)
             if not np.isfinite(loss):
                 raise FloatingPointError(
                     "Training diverged; lower learning_rate or standardize X."
@@ -302,6 +311,7 @@ class MLPClassifier(ClassifierMixin, BaseEstimator):
         self.coefs_, self.intercepts_ = coefs, intercepts
         self.loss_curve_ = loss_curve
         self.n_iter_ = epoch
+        self.activation_ = self.activation
         self.n_features_in_ = p
         return self
 

@@ -128,3 +128,11 @@ def test_standard_scaler_get_params_is_empty():
     # StandardScaler has no hyperparameters; get_params must not pick up the
     # *args of object.__init__.
     assert StandardScaler().get_params() == {}
+
+
+def test_stratified_split_refuses_an_empty_test_set():
+    # 5 rows per class and test_size=0.1: each class rounds to 0 test rows.
+    X = np.arange(20.0).reshape(10, 2)
+    y = np.array([0] * 5 + [1] * 5)
+    with pytest.raises(ValueError, match="no samples for testing"):
+        train_test_split(X, y, test_size=0.1, stratify=y, random_state=0)

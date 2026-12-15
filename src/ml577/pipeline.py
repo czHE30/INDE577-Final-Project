@@ -168,6 +168,8 @@ class Pipeline(BaseEstimator):
         self.n_features_in_ = X.shape[1]
         if hasattr(final, "classes_"):
             self.classes_ = final.classes_
+        elif hasattr(self, "classes_"):
+            del self.classes_  # left over from an earlier fit with a classifier
         return self
 
     def _final(self, method: str) -> object:

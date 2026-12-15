@@ -159,3 +159,9 @@ def test_kfold_invalid_input():
         list(group_kfold_indices(["a", "a", "a"], n_splits=2))
     with pytest.raises(ValueError, match="1-dimensional"):
         list(group_kfold_indices(np.zeros((3, 2)), n_splits=2))
+
+
+def test_kfold_checks_arguments_when_called():
+    # Like kfold_indices, the error comes at the call, not at the first fold.
+    with pytest.raises(ValueError, match="larger than the number of groups"):
+        group_kfold_indices([0, 0, 1, 1], n_splits=5)
