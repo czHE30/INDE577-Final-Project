@@ -10,9 +10,11 @@ such as tables) of the working-tree notebook are compared with those of the
 version committed at ``HEAD``. Figures are not compared, because image bytes
 change with library versions even when the plot is the same.
 
-Numbers are compared with a tolerance of one unit in the last printed decimal
-place, so that a floating-point difference between machines that flips a
-rounded digit (0.8525 printed as 0.852 or 0.853) is not reported as a change.
+Numbers with a decimal point or an exponent are compared with a tolerance of
+one unit in the last printed digit (scaled by the exponent), so that a
+floating-point difference between machines that flips a rounded digit (0.8525
+printed as 0.852 or 0.853) is not reported as a change. Integers must match
+exactly.
 Everything else must match exactly, apart from one-time notices that a fresh
 machine prints on the first run (``FIRST_RUN_NOTICES``). The script exits with
 status 1 and lists the differing cells if any output changed.
@@ -53,19 +55,29 @@ def text_outputs(cell: nbformat.NotebookNode) -> str:
     return "".join(parts)
 
 
+def _last_digit_unit(token: str) -> float:
+    """Value of one unit in the last printed digit, e.g. 0.001 for "0.852"."""
+    mantissa, _, exponent = token.lower().partition("e")
+    decimals = len(mantissa.split(".")[1]) if "." in mantissa else 0
+    return 10.0 ** (int(exponent or 0) - decimals)
+
+
 def numbers_match(a: str, b: str) -> bool:
-    """True if two numeric tokens agree to one unit in the last decimal place."""
+    """True if two numeric tokens agree to one unit in the last printed digit.
+
+    Integers (no decimal point, no exponent) must be equal, so a changed count
+    such as a number of clusters is always reported.
+    """
     if a == b:
         return True
+    if not any(c in t for t in (a, b) for c in ".eE"):
+        return False
     try:
         x, y = float(a), float(b)
     except ValueError:
         return False
-    decimals = max(
-        len(t.split(".")[1].split("e")[0].split("E")[0]) if "." in t else 0
-        for t in (a, b)
-    )
-    return abs(x - y) <= 10.0**-decimals * 1.0001
+    unit = max(_last_digit_unit(a), _last_digit_unit(b))
+    return abs(x - y) <= unit * 1.0001
 
 
 def same_text(new: str, old: str) -> bool:

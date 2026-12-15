@@ -411,7 +411,9 @@ _TREE_PARAMS_DOC = """
     max_features : None, "sqrt", "log2", int or float, default=None
         Number of randomly chosen features examined at each split. ``None``
         examines all features (a deterministic tree); smaller values give the
-        decorrelated trees used by random forests.
+        decorrelated trees used by random forests. If none of the sampled
+        features can split a node (for example, all are constant there), the
+        node becomes a leaf; scikit-learn instead keeps drawing more features.
     min_impurity_decrease : float, default=0.0
         Split only if the weighted impurity decrease, divided by the number of
         training samples, is at least this large.
@@ -587,7 +589,10 @@ class DecisionTreeRegressor(RegressorMixin, _BaseDecisionTree):
     Each split maximizes the decrease in the within-node sum of squared errors
     :math:`\sum_{i \in S}(y_i - \bar y_S)^2`, i.e. ``criterion="squared_error"``
     uses node variance as the impurity. Leaves predict the mean target of their
-    training samples, which is the constant that minimizes squared error.
+    training samples, which is the constant that minimizes squared error. The
+    variances come from running sums of :math:`y` and :math:`y^2`, which lose
+    precision for targets with a huge offset (around :math:`10^7` and above);
+    subtract a constant from such targets before fitting.
 """
         + _TREE_PARAMS_DOC.replace(
             "criterion : str", 'criterion : {"squared_error"}, default="squared_error"'

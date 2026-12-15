@@ -17,7 +17,7 @@ from typing import Any, Self
 
 import numpy as np
 
-from ._validation import ArrayLike
+from ._validation import ArrayLike, check_X_y
 
 __all__ = ["BaseEstimator", "RegressorMixin", "ClassifierMixin"]
 
@@ -95,7 +95,7 @@ class RegressorMixin:
         ----------
         X : array-like of shape (n_samples, n_features)
             Test features, passed to ``predict``.
-        y : array-like of shape (n_samples,)
+        y : array-like of shape (n_samples,) or (n_samples, 1)
             True targets.
 
         Returns
@@ -108,6 +108,10 @@ class RegressorMixin:
         ------
         NotFittedError
             If the estimator has not been fitted (raised by ``predict``).
+        ValueError
+            If ``y`` is not one-dimensional (a column vector is flattened),
+            its length differs from the number of rows of ``X``, or it
+            contains missing values.
 
         Notes
         -----
@@ -118,8 +122,9 @@ class RegressorMixin:
         If ``y`` is constant (zero total sum of squares) the score is
         defined as 0.0.
         """
-        y = np.asarray(y, dtype=float)
         y_hat = self.predict(X)
+        # Same rules as fit: a column vector is flattened, lengths must match.
+        _, y = check_X_y(X, y)
         ss_res = np.sum((y - y_hat) ** 2)
         ss_tot = np.sum((y - y.mean()) ** 2)
         return float(1.0 - ss_res / ss_tot) if ss_tot > 0 else 0.0
@@ -135,7 +140,7 @@ class ClassifierMixin:
         ----------
         X : array-like of shape (n_samples, n_features)
             Test features, passed to ``predict``.
-        y : array-like of shape (n_samples,)
+        y : array-like of shape (n_samples,) or (n_samples, 1)
             True class labels.
 
         Returns
@@ -148,5 +153,12 @@ class ClassifierMixin:
         ------
         NotFittedError
             If the estimator has not been fitted (raised by ``predict``).
+        ValueError
+            If ``y`` is not one-dimensional (a column vector is flattened),
+            its length differs from the number of rows of ``X``, or it
+            contains missing values.
         """
-        return float(np.mean(self.predict(X) == np.asarray(y)))
+        y_hat = self.predict(X)
+        # Same rules as fit: a column vector is flattened, lengths must match.
+        _, y = check_X_y(X, y, y_numeric=False)
+        return float(np.mean(y_hat == y))

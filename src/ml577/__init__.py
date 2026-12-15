@@ -17,8 +17,18 @@ decomposition
     :class:`PCA`.
 clustering
     :class:`KMeans`, :class:`DBSCAN`.
+
+Supporting modules
+------------------
 preprocessing
-    :class:`StandardScaler`, :func:`train_test_split`.
+    :class:`StandardScaler`, :func:`train_test_split`, :func:`kfold_indices`.
+model_selection
+    :func:`cross_val_score`, :func:`bootstrap_ci`,
+    :func:`group_train_test_split`, :func:`group_kfold_indices`.
+pipeline
+    :class:`Pipeline`, :func:`make_pipeline`.
+datasets
+    Loaders and feature engineering for the committed OpenRouter data.
 """
 
 from ._validation import NotFittedError

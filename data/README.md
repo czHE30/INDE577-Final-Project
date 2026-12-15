@@ -31,7 +31,9 @@ groups of endpoints were used, and they come with **different terms**:
    its Terms of Service reserve the rights to the data on its services. These
    factual listing fields are included only so that this non-commercial course
    project can be reproduced; they are not offered under an open license, and
-   they will be removed if OpenRouter asks.
+   they will be removed if OpenRouter asks. Including them is our own judgement
+   of acceptable educational use, not a license grant: anyone who wants to
+   reuse these columns should check OpenRouter's terms first.
 
 The files are a verbatim subset of the release: rows and values are not
 changed, only columns are selected. Feature engineering (logs, flags, sample
@@ -136,7 +138,7 @@ With a copy of the source release:
 uv run python scripts/build_openrouter_dataset.py --source PATH/TO/panels_2026-11-24
 ```
 
-The script rewrites the four files and `manifest.json`; the hashes of the
+The script rewrites the three CSV files and `manifest.json`; the hashes of the
 outputs can be compared with the committed manifest.
 
 ### Re-collecting from the OpenRouter API

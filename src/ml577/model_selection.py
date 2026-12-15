@@ -298,7 +298,7 @@ def group_train_test_split(
 def group_kfold_indices(
     groups: ArrayLike, n_splits: int = 5, random_state: SeedLike = None
 ) -> Iterator[tuple[np.ndarray, np.ndarray]]:
-    """Yield ``(train_idx, val_idx)`` pairs for grouped K-fold cross-validation.
+    """Return ``(train_idx, val_idx)`` pairs for grouped K-fold cross-validation.
 
     Each group appears in exactly one validation fold and never on both sides
     of a split. Groups are shuffled and then assigned, one at a time, to the
@@ -314,17 +314,19 @@ def group_kfold_indices(
     random_state : None, int or numpy.random.Generator, default=None
         Seed for the shuffle of the groups.
 
-    Yields
-    ------
-    train_idx, val_idx : numpy.ndarray
-        Integer index arrays into the samples.
+    Returns
+    -------
+    iterator of (numpy.ndarray, numpy.ndarray)
+        One ``(train_idx, val_idx)`` pair of integer index arrays into the
+        samples per fold.
 
     Raises
     ------
     ValueError
         If ``groups`` is not one-dimensional, contains missing values, has
         fewer than two distinct groups, or ``n_splits`` exceeds the number of
-        groups.
+        groups. The arguments are checked when the function is called, before
+        the first fold is drawn (as in ``kfold_indices``).
     TypeError
         If ``n_splits`` is not an integer or ``groups`` mixes label types.
     """
@@ -344,5 +346,9 @@ def group_kfold_indices(
         fold_of_group[g] = f
         fold_rows[f] += sizes[g]
     fold_of_row = fold_of_group[codes]
-    for f in range(n_splits):
-        yield np.flatnonzero(fold_of_row != f), np.flatnonzero(fold_of_row == f)
+    return iter(
+        [
+            (np.flatnonzero(fold_of_row != f), np.flatnonzero(fold_of_row == f))
+            for f in range(n_splits)
+        ]
+    )

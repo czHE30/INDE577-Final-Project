@@ -229,13 +229,14 @@ def train_test_split(
     ValueError
         If no arrays are given, lengths differ, ``test_size`` is not in
         (0, 1), ``stratify`` has a different length, or the split leaves no
-        training samples.
+        training or no test samples.
 
     Notes
     -----
     Without ``stratify`` the test split has ``max(1, round(test_size * n))``
     rows. With ``stratify`` each class contributes ``round(test_size * n_c)``
-    of its ``n_c`` rows to the test split, and both splits are shuffled.
+    of its ``n_c`` rows to the test split (Python rounds halves to the even
+    integer, so 0.5 rounds to 0), and both splits are shuffled.
     """
     if not arrays:
         raise ValueError("At least one array is required.")
@@ -267,6 +268,11 @@ def train_test_split(
 
     if train_idx.size == 0:
         raise ValueError("test_size leaves no samples for training.")
+    if test_idx.size == 0:
+        raise ValueError(
+            "test_size leaves no samples for testing; increase test_size "
+            "(with stratify, every class rounds to zero test rows)."
+        )
     out = []
     for a in arrays:
         out.extend([a[train_idx], a[test_idx]])

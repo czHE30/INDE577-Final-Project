@@ -42,7 +42,10 @@ def pairwise_distances(A: np.ndarray, B: np.ndarray, p: float = 2) -> np.ndarray
     For ``p=2`` the squared distances are computed as
     :math:`\lVert a\rVert^2 + \lVert b\rVert^2 - 2 a^\top b` (one matrix
     product instead of a 3-D difference array) and clipped at zero before the
-    square root to remove negative round-off. No input validation is done.
+    square root to remove negative round-off. For points far from the origin
+    this formula loses precision (a point's distance to itself may not be
+    exactly 0), so standardize or center the features first, as the notebooks
+    do. No input validation is done.
     """
     if p == 2:
         # ||a - b||^2 = ||a||^2 + ||b||^2 - 2 a.b, clipped at 0 for round-off.
@@ -78,6 +81,13 @@ class _KNeighborsBase(BaseEstimator):
         check_real(self.p, "p", low=1)  # Minkowski distances need p >= 1
         return k
 
+    def _store_params(self, k: int) -> None:
+        # Prediction uses these copies, so set_params after fit has no effect
+        # until the next fit (the fitted state is self-contained).
+        self.n_neighbors_ = k
+        self.weights_ = self.weights
+        self.p_ = self.p
+
     def kneighbors(self, X: ArrayLike) -> tuple[np.ndarray, np.ndarray]:
         """Find the ``n_neighbors`` closest training points to each row of ``X``.
 
@@ -105,14 +115,14 @@ class _KNeighborsBase(BaseEstimator):
         check_is_fitted(self, "X_train_")
         X = check_array(X)
         check_n_features(self, X)
-        D = pairwise_distances(X, self.X_train_, self.p)
-        k = self.n_neighbors
+        D = pairwise_distances(X, self.X_train_, self.p_)
+        k = self.n_neighbors_
         # Stable sort so that ties are broken by training order (deterministic).
         idx = np.argsort(D, axis=1, kind="stable")[:, :k]
         return np.take_along_axis(D, idx, axis=1), idx
 
     def _neighbor_weights(self, dist: np.ndarray) -> np.ndarray:
-        if self.weights == "uniform":
+        if self.weights_ == "uniform":
             return np.ones_like(dist)
         with np.errstate(divide="ignore"):
             w = 1.0 / dist
@@ -149,6 +159,10 @@ class KNeighborsClassifier(ClassifierMixin, _KNeighborsBase):
         Training labels encoded as integers ``0..n_classes-1``.
     classes_ : numpy.ndarray of shape (n_classes,)
         Class labels.
+    n_neighbors_, weights_, p_ : int, str, float
+        The validated hyperparameters used in ``fit``; prediction uses
+        these, so ``set_params`` after fitting has no effect until the next
+        ``fit``.
     n_features_in_ : int
         Number of features seen during ``fit``.
 
@@ -182,8 +196,9 @@ class KNeighborsClassifier(ClassifierMixin, _KNeighborsBase):
             arrays with the same number of samples.
         """
         X, y = check_X_y(X, y, y_numeric=False)
-        self._validate_params(X.shape[0])
+        k = self._validate_params(X.shape[0])
         self.classes_, self.y_train_ = np.unique(y, return_inverse=True)
+        self._store_params(k)
         self.X_train_ = X
         self.n_features_in_ = X.shape[1]
         return self
@@ -277,6 +292,9 @@ class KNeighborsRegressor(RegressorMixin, _KNeighborsBase):
     ----------
     X_train_ : numpy.ndarray of shape (n_samples, n_features)
     y_train_ : numpy.ndarray of shape (n_samples,)
+    n_neighbors_, weights_, p_ : int, str, float
+        The validated hyperparameters used in ``fit`` (see
+        :class:`KNeighborsClassifier`).
     n_features_in_ : int
     """
 
@@ -304,7 +322,8 @@ class KNeighborsRegressor(RegressorMixin, _KNeighborsBase):
             arrays with the same number of samples.
         """
         X, y = check_X_y(X, y)
-        self._validate_params(X.shape[0])
+        k = self._validate_params(X.shape[0])
+        self._store_params(k)
         self.X_train_, self.y_train_ = X, y
         self.n_features_in_ = X.shape[1]
         return self

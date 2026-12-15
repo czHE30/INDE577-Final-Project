@@ -33,7 +33,7 @@ class GradientBoostingRegressor(RegressorMixin, BaseEstimator):
     :math:`r_i = y_i - F_{m-1}(x_i)`; a shallow regression tree :math:`h_m` is
     fitted to these residuals and added with shrinkage (learning rate)
     :math:`\nu`. :math:`F_0` is the training mean, the best constant.
-    Unlike a random forest, which averages independent deep trees to reduce
+    Unlike a random forest, which averages decorrelated deep trees to reduce
     variance, boosting adds dependent shallow trees to reduce bias.
 
     Parameters
@@ -57,6 +57,10 @@ class GradientBoostingRegressor(RegressorMixin, BaseEstimator):
     ----------
     init_ : float
         Initial constant prediction ``F_0``.
+    learning_rate_ : float
+        The validated ``learning_rate`` used in ``fit``; prediction uses this
+        value, so changing ``learning_rate`` after fitting has no effect until
+        the next ``fit``.
     estimators_ : list of DecisionTreeRegressor
         The fitted weak learners.
     train_score_ : numpy.ndarray of shape (n_estimators,)
@@ -131,6 +135,7 @@ class GradientBoostingRegressor(RegressorMixin, BaseEstimator):
             estimators.append(tree)
             scores.append(float(np.mean((y - F) ** 2)))
         self.init_ = init
+        self.learning_rate_ = nu
         self.estimators_ = estimators
         self.train_score_ = np.asarray(scores)
         self.feature_importances_ = np.mean(
@@ -171,7 +176,7 @@ class GradientBoostingRegressor(RegressorMixin, BaseEstimator):
         check_n_features(self, X)
         F = np.full(X.shape[0], self.init_)
         for tree in self.estimators_:
-            F = F + self.learning_rate * tree.predict(X)
+            F = F + self.learning_rate_ * tree.predict(X)
             yield F
 
     def predict(self, X: ArrayLike) -> np.ndarray:
@@ -199,13 +204,13 @@ class GradientBoostingRegressor(RegressorMixin, BaseEstimator):
         -----
         :math:`F_M(x) = F_0 + \nu \sum_{m=1}^{M} h_m(x)`, where
         :math:`F_0` is ``init_`` (the training mean), :math:`\nu` is
-        ``learning_rate`` and :math:`h_m` are the fitted trees in
-        ``estimators_``.
+        ``learning_rate_`` (the learning rate used in ``fit``) and
+        :math:`h_m` are the fitted trees in ``estimators_``.
         """
         check_is_fitted(self, "estimators_")
         X = check_array(X)
         check_n_features(self, X)
         F = np.full(X.shape[0], self.init_)
         for tree in self.estimators_:
-            F += self.learning_rate * tree.predict(X)
+            F += self.learning_rate_ * tree.predict(X)
         return F

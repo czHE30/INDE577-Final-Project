@@ -19,7 +19,7 @@ gradient boosting for prices) and [02](../../../examples/02_classification_open_
 A deep tree has low bias but high variance; a shallow tree has low variance
 but high bias. The two ensembles attack different halves of this trade-off:
 
-* a **random forest** averages many deep, *independent* trees to reduce
+* a **random forest** averages many deep, *decorrelated* trees to reduce
   variance;
 * **gradient boosting** adds many shallow, *dependent* trees, each correcting
   the errors of the ones before it, to reduce bias.

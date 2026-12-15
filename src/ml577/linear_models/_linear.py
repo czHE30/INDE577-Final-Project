@@ -235,7 +235,13 @@ class LogisticRegression(ClassifierMixin, BaseEstimator):
     intercept_ : numpy.ndarray of shape (n_classes,)
         Learned intercepts ``b``.
     loss_curve_ : list of float
-        Objective value after each epoch.
+        Objective value at the start of each epoch, before that epoch's
+        update; ``loss_curve_[0]`` is the loss of the all-zero starting
+        model, ``log(n_classes)`` (the penalty is 0 at ``W = 0``). Training
+        stops when two consecutive values differ by less than ``tol``. A
+        learning rate that is too large for unscaled features can make the
+        loss jump to a flat, poor value and stop there; standardize the
+        features first.
     n_iter_ : int
         Number of epochs run.
     n_features_in_ : int
