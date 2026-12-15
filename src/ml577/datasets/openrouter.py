@@ -58,7 +58,10 @@ def find_data_dir(start: str | Path | None = None) -> Path:
     ----------
     start : str or Path, optional
         Folder to start from; defaults to the current working directory, so
-        notebooks in ``examples/`` and tests in ``tests/`` both work.
+        notebooks in ``examples/`` and tests in ``tests/`` both work. Without
+        ``start``, the folders above this package's own source file are
+        searched as well, so an editable install (``uv sync``) finds the data
+        even when Python is started outside the repository.
 
     Returns
     -------
@@ -72,7 +75,11 @@ def find_data_dir(start: str | Path | None = None) -> Path:
         If no parent folder contains ``data/openrouter_models.csv``.
     """
     here = Path(start or Path.cwd()).resolve()
-    for folder in (here, *here.parents):
+    folders = [here, *here.parents]
+    if start is None:
+        package = Path(__file__).resolve().parent
+        folders += [package, *package.parents]
+    for folder in folders:
         if (folder / "data" / MODELS_FILE).exists():
             return folder / "data"
     raise FileNotFoundError(
