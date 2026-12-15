@@ -48,12 +48,15 @@ uv run ruff check .           # lint (also covers the notebooks)
 uv run ruff format --check .  # formatting check
 ```
 
-To work with the notebooks interactively, open `examples/` in Jupyter or
-VS Code and select the `.venv` interpreter. To re-execute all notebooks top to
-bottom from the command line:
+To work with the notebooks interactively, open `examples/` in VS Code (with
+the Python and Jupyter extensions) and select the `.venv` interpreter, or start
+JupyterLab on top of the project environment with
+`uv run --with jupyterlab jupyter lab` (uv downloads JupyterLab the first time;
+the locked environment itself only contains the kernel). To re-execute all
+notebooks top to bottom from the command line:
 
 ```bash
-uv run python scripts/run_notebooks.py        # all notebooks (a few minutes)
+uv run python scripts/run_notebooks.py        # all notebooks (about 10 minutes)
 uv run python scripts/run_notebooks.py 03     # only notebooks whose name starts with 03
 ```
 
@@ -167,7 +170,8 @@ Design rules followed throughout:
   reproducible) result; pass an integer for identical refits.
 * **Documentation.** NumPy-style docstrings on every public class and
   function, including the objective being optimized, and type hints
-  throughout. Use, e.g., `help(ml577.trees.DecisionTreeClassifier)`.
+  throughout. Use, e.g., `from ml577.trees import DecisionTreeClassifier`
+  followed by `help(DecisionTreeClassifier)`.
 
 Every algorithm subpackage has its own guide: the idea, the objective, the
 algorithm step by step, hyperparameters, learned attributes, practical notes
@@ -302,7 +306,7 @@ files are therefore the reference for every result in this repository.
   log10 units, i.e. a typical error of a factor of about 3.8: prices are hard to
   predict precisely.
 * **Open weights (02).** Open-weight and proprietary models are easy to tell
-  apart (test accuracy 0.88-0.92, AUC up to 0.98), mainly through prices, the
+  apart (test accuracy 0.83-0.92, AUC 0.91-0.98), mainly through prices, the
   number of API parameters and file input. Part of this comes from sibling
   models of the same developer in the training set: when whole developers are
   held out (20 grouped splits), mean accuracy drops to 0.78-0.85, and logistic
@@ -317,8 +321,8 @@ files are therefore the reference for every result in this repository.
 * **Benchmarks (04).** Seven Artificial Analysis indices are almost
   one-dimensional: one component explains 97% of their variance.
 * **Segments (05).** K-means finds three stable segments (premium proprietary,
-  widely hosted open, older and smaller models); DBSCAN shows that the market
-  is one continuous cloud with 47 outliers.
+  widely hosted open, older models with shorter context windows); DBSCAN
+  shows that the market is one continuous cloud with 47 outliers.
 
 ## Ethics, privacy and licensing
 
