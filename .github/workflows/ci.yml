@@ -6,11 +6,12 @@ on:
 
 jobs:
   test:
-    name: lint and test (Python ${{ matrix.python-version }})
-    runs-on: ubuntu-latest
+    name: lint and test (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
         python-version: ["3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
@@ -33,9 +34,13 @@ jobs:
         run: uv run pytest
 
   notebooks:
-    name: execute notebooks
-    runs-on: ubuntu-latest
+    name: execute notebooks (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
 
