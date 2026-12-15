@@ -64,6 +64,14 @@ def test_find_data_dir_error_message(tmp_path):
         find_data_dir(tmp_path)
 
 
+def test_find_data_dir_works_outside_the_repository(tmp_path, monkeypatch):
+    # Started from an unrelated folder, the loader falls back to the folders
+    # above the package source, so the data is still found.
+    expected = find_data_dir()
+    monkeypatch.chdir(tmp_path)
+    assert find_data_dir() == expected
+
+
 def test_data_files_match_the_manifest_hashes():
     """The committed files are exactly the ones the build script produced."""
     data = find_data_dir()
