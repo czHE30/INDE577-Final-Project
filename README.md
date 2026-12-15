@@ -58,7 +58,8 @@ uv run python scripts/run_notebooks.py 03     # only notebooks whose name starts
 ```
 
 The notebooks read the committed files in `data/`, so no download, account or
-API key is needed.
+API key is needed. The same steps are run by CI on fresh Linux, macOS and
+Windows machines, and give the same printed results on all three.
 
 ## Repository layout
 
@@ -227,12 +228,13 @@ feature-engineering function `text_llm_table` used by notebooks 01-05).
 GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on
 every push and pull request, in two jobs:
 
-1. **lint and test** (Python 3.11 and 3.12): installs the locked environment
-   from scratch with `uv sync --locked`, then runs `ruff check` (package,
-   tests and notebooks), `ruff format --check` and `pytest`.
-2. **execute notebooks**: runs every notebook from top to bottom in a fresh
-   kernel (`scripts/run_notebooks.py`), checks the executed notebooks with
-   `tests/test_notebooks.py`, and checks with
+1. **lint and test** (Linux, macOS and Windows; Python 3.11 and 3.12):
+   installs the locked environment from scratch with `uv sync --locked`, then
+   runs `ruff check` (package, tests and notebooks), `ruff format --check` and
+   `pytest`.
+2. **execute notebooks** (Linux, macOS and Windows): runs every notebook from
+   top to bottom in a fresh kernel (`scripts/run_notebooks.py`), checks the
+   executed notebooks with `tests/test_notebooks.py`, and checks with
    `scripts/check_notebook_outputs.py` that every printed result matches the
    committed notebook, so the numbers quoted in the notebooks and in this
    README cannot drift from what the code produces.
