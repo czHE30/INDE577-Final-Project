@@ -13,8 +13,9 @@ change with library versions even when the plot is the same.
 Numbers are compared with a tolerance of one unit in the last printed decimal
 place, so that a floating-point difference between machines that flips a
 rounded digit (0.8525 printed as 0.852 or 0.853) is not reported as a change.
-Everything else must match exactly. The script exits with status 1 and lists
-the differing cells if any output changed.
+Everything else must match exactly, apart from one-time notices that a fresh
+machine prints on the first run (``FIRST_RUN_NOTICES``). The script exits with
+status 1 and lists the differing cells if any output changed.
 """
 
 from __future__ import annotations
@@ -29,6 +30,9 @@ import nbformat
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "examples"
 NUMBER = re.compile(r"[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")
+# One-time messages printed on a machine that runs the notebooks for the first
+# time (not results), e.g. matplotlib building its font cache on a fresh macOS.
+FIRST_RUN_NOTICES = ("Matplotlib is building the font cache",)
 
 
 def text_outputs(cell: nbformat.NotebookNode) -> str:
@@ -36,7 +40,10 @@ def text_outputs(cell: nbformat.NotebookNode) -> str:
     parts = []
     for out in cell.get("outputs", []):
         if out.get("output_type") == "stream":
-            parts.append(out.get("text", ""))
+            lines = out.get("text", "").splitlines(keepends=True)
+            parts.extend(
+                line for line in lines if not line.startswith(FIRST_RUN_NOTICES)
+            )
         elif "data" in out and "text/plain" in out["data"]:
             if "image/png" in out["data"]:
                 continue  # a figure; its text/plain is only "<Figure ...>"
